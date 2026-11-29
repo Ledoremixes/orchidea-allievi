@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
-import { createProfilePhotoSignedUrl } from "../lib/profilePhoto.js";
+import { createProfilePhotoSignedUrl, createProfilePhotoBatch } from "../lib/profilePhoto.js";
 import GameNight from "./GameNight.jsx";
 
 function fullName(person = {}) {
@@ -60,7 +60,7 @@ function RatingButtons({ value, onChange, label }) {
 
 export default function Community() {
   const { student = null, teacher = null, isAdmin = false } = useOutletContext() || {};
-  const [tab, setTab] = useState(teacher && !student ? "rankings" : "people");
+  const [tab, setTab] = useState(()=>new URLSearchParams(window.location.search).get("tab")==="games"?"games":teacher && !student ? "rankings" : "people");
   const [search, setSearch] = useState("");
   const [profiles, setProfiles] = useState([]);
   const [profilePhotos, setProfilePhotos] = useState({});
@@ -104,6 +104,7 @@ export default function Community() {
   }, [selectedProfile, connections.open]);
 
   useEffect(() => {
+    if(tab!=="people")return;
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoadingProfiles(true);
@@ -118,7 +119,7 @@ export default function Community() {
       setLoadingProfiles(false);
     }, 220);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [search]);
+  }, [search,tab]);
 
   useEffect(() => {
     if (tab !== "rankings") return undefined;
@@ -140,14 +141,11 @@ export default function Community() {
   }, [tab]);
 
   useEffect(() => {
-    let active = true;
-    async function loadPhotos() {
-      const entries = await Promise.all(profiles.map(async (profile) => [profile.tesseramento_id, profile.foto_profilo_path ? await createProfilePhotoSignedUrl(profile.foto_profilo_path, 3600) : ""]));
-      if (active) setProfilePhotos(Object.fromEntries(entries));
-    }
-    loadPhotos();
-    return () => { active = false; };
-  }, [profiles]);
+    if(tab!=="people"||!profiles.length)return;
+    let active=true;
+    const timer=window.setTimeout(async()=>{const photos=await createProfilePhotoBatch(profiles,()=>active);if(active)setProfilePhotos(photos);},500);
+    return()=>{active=false;window.clearTimeout(timer);};
+  }, [profiles,tab]);
 
   useEffect(() => {
     if (tab !== "rankings" || !selectedRankingId) {
@@ -173,14 +171,11 @@ export default function Community() {
   }, [selectedRankingId, tab]);
 
   useEffect(() => {
-    let active = true;
-    async function loadPhotos() {
-      const entries = await Promise.all(leaderboard.map(async (profile) => [profile.tesseramento_id, profile.foto_profilo_path ? await createProfilePhotoSignedUrl(profile.foto_profilo_path, 3600) : ""]));
-      if (active) setLeaderboardPhotos(Object.fromEntries(entries));
-    }
-    loadPhotos();
-    return () => { active = false; };
-  }, [leaderboard]);
+    if(tab!=="rankings"||!leaderboard.length)return;
+    let active=true;
+    const timer=window.setTimeout(async()=>{const photos=await createProfilePhotoBatch(leaderboard,()=>active);if(active)setLeaderboardPhotos(photos);},500);
+    return()=>{active=false;window.clearTimeout(timer);};
+  }, [leaderboard,tab]);
 
   useEffect(() => {
     setTeacherCandidates([]);
@@ -288,14 +283,11 @@ export default function Community() {
   }
 
   useEffect(() => {
-    let active = true;
-    async function loadPhotos() {
-      const entries = await Promise.all(teacherCandidates.map(async (profile) => [profile.tesseramento_id, profile.foto_profilo_path ? await createProfilePhotoSignedUrl(profile.foto_profilo_path, 3600) : ""]));
-      if (active) setCandidatePhotos(Object.fromEntries(entries));
-    }
-    loadPhotos();
-    return () => { active = false; };
-  }, [teacherCandidates]);
+    if(tab!=="rankings"||!teacherCandidates.length)return;
+    let active=true;
+    const timer=window.setTimeout(async()=>{const photos=await createProfilePhotoBatch(teacherCandidates,()=>active);if(active)setCandidatePhotos(photos);},500);
+    return()=>{active=false;window.clearTimeout(timer);};
+  }, [teacherCandidates,tab]);
 
   function changeCandidate(candidateId, field, value) {
     setTeacherCandidates((rows) => rows.map((row) => row.tesseramento_id === candidateId ? { ...row, [field]: value } : row));

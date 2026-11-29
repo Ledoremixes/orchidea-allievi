@@ -68,16 +68,17 @@ function GameNightArena({isAdmin=false,demo=false}) {
  const [clock,setClock]=useState(Date.now());
  const [impostorDraft,setImpostorDraft]=useState(impostorDefaults),[asImpostor,setAsImpostor]=useState(false);
  const [questions,setQuestions]=useState(quizDefaults),[wheelDraft,setWheelDraft]=useState(()=>makeDraft("wheel")),[rules,setRules]=useState([]),[prior,setPrior]=useState(0),[demoEditor,setDemoEditor]=useState(""),[demoQuiz,setDemoQuiz]=useState(null),[demoWheel,setDemoWheel]=useState(null);
- const offset=useRef(0), request=useRef(0), submitting=useRef(false), pollState=useRef(null);
- const load=useCallback(async()=>{if(demo)return;const seq=++request.current;const {data,error}=await supabase.rpc("orchidea_game_state");if(seq!==request.current)return;if(error){setError(error.message);return;}setError(prev=>prev==="Connessione temporaneamente non disponibile. Riprovo automaticamente."?"":prev);if(data?.server_time)offset.current=Date.parse(data.server_time)-Date.now();pollState.current=data;setState(data);},[demo]);
+ const offset=useRef(0), request=useRef(0), submitting=useRef(false), pollState=useRef(null), failures=useRef(0);
+ const [connectionLost,setConnectionLost]=useState(false);
+ const load=useCallback(async()=>{if(demo)return true;const seq=++request.current;try{const {data,error}=await supabase.rpc("orchidea_game_state");if(seq!==request.current)return false;if(error||!data)throw error||Error("Risposta non disponibile");failures.current=0;setConnectionLost(false);if(data.server_time)offset.current=Date.parse(data.server_time)-Date.now();pollState.current=data;setState(data);return true;}catch(e){if(seq===request.current){failures.current++;setConnectionLost(true);}return false;}},[demo]);
  useEffect(()=>{
  if(demo)return;
  let active=true,running=false,timer;
  function schedule(delay){window.clearTimeout(timer);if(active&&document.visibilityState!=="hidden")timer=window.setTimeout(refresh,delay);}
- function interval(){const s=pollState.current;const round=s?.round;const liveRound=round?.status==="live"&&Date.parse(round.ends_at)>Date.now()+offset.current;const liveTombola=s?.tombola?.status==="live"||s?.tombola?.status==="waiting";return (s?.event?.status==="live"&&(liveRound||liveTombola)?2200: s?.event?.status==="live"?3500:6500)+Math.random()*1000;}
- async function refresh(){if(!active||document.visibilityState==="hidden")return;if(running||submitting.current){schedule(750+Math.random()*400);return;}running=true;try{await load();}catch(e){if(active)setError("Connessione temporaneamente non disponibile. Riprovo automaticamente.");}finally{running=false;schedule(interval());}}
+ function interval(){const s=pollState.current;const round=s?.round;const liveRound=round?.status==="live"&&Date.parse(round.ends_at)>Date.now()+offset.current;const liveTombola=s?.tombola?.status==="live"||s?.tombola?.status==="waiting";return failures.current?Math.min(30000,3000*2**Math.min(failures.current,4))+Math.random()*2000:(s?.event?.status==="live"&&(liveRound||liveTombola)?3000:s?.event?.status==="live"?5000:10000)+Math.random()*1500;}
+ async function refresh(){if(!active||document.visibilityState==="hidden")return;if(running||submitting.current){schedule(750+Math.random()*400);return;}running=true;try{await load();}catch(e){if(active){failures.current++;setConnectionLost(true);}}finally{running=false;schedule(interval());}}
  function onVisibility(){window.clearTimeout(timer);if(document.visibilityState==="visible")refresh();}
- schedule(Math.random()*350);document.addEventListener("visibilitychange",onVisibility);
+ schedule(Math.random()*1600);document.addEventListener("visibilitychange",onVisibility);
  return()=>{active=false;window.clearTimeout(timer);request.current++;document.removeEventListener("visibilitychange",onVisibility);};
  },[load,demo]);
  
@@ -89,7 +90,7 @@ function GameNightArena({isAdmin=false,demo=false}) {
  const showTombola=demo?demoTombola:Boolean(tombola);
  const impostorInfo=isAdmin&&state?.admin&&r?.kind==="impostor"?(demo?{index:r.impostorIndex,name:demoNames[r.impostorIndex],common_word:r.commonWord,impostor_word:r.impostorWord}:state.impostor_admin?.round_id===id?state.impostor_admin:null):null;
 
- async function run(name,args={}){if(demo||submitting.current)return;submitting.current=true;setBusy(true);setError("");try{const {error}=await supabase.rpc(name,args);if(error)throw error;await load();}catch(e){setError(e.message||"Operazione non riuscita");}finally{submitting.current=false;setBusy(false);}}
+ async function run(name,args={}){if(demo||submitting.current)return;submitting.current=true;setBusy(true);setError("");try{const {error}=await supabase.rpc(name,args);if(error)throw error;await load();}catch(e){const msg=String(e?.message||"Operazione non riuscita");if(/failed to fetch|network|typeerror|load failed|timeout|57014|fetch|504|544/i.test(msg+" "+String(e?.code||""))){setConnectionLost(true);await load();setError("Connessione instabile: controlla se l’azione è stata registrata prima di riprovare.");}else setError(msg);}finally{submitting.current=false;setBusy(false);}}
  const left=r?Math.max(0,Math.ceil((Date.parse(r.ends_at)-clock-offset.current)/1000)):0;
  const live=state?.event?.status==="live" && r?.status==="live" && left>0;
  const answered=Boolean(state?.response);
@@ -151,8 +152,9 @@ function GameNightArena({isAdmin=false,demo=false}) {
    {demo&&demoEditor==="impostor"&&<ImpostorEditor draft={impostorDraft} setDraft={setImpostorDraft} demo asImpostor={asImpostor} setAsImpostor={setAsImpostor} onStart={startImpostor}/>}
    {demo&&demoEditor==="quiz"&&<QuizEditor questions={questions} setQuestions={setQuestions} onStart={startQuiz} label="Avvia quizzone test"/>}
    {demo&&demoEditor==="wheel"&&<WheelEditor draft={wheelDraft} setDraft={setWheelDraft} rules={rules} setRules={setRules} demo prior={prior} setPrior={setPrior} onStart={startWheel}/>}
+   {connectionLost&&<div className="gn-alert" role="status">Connessione instabile. Riconnessione automatica in corso. La partita non viene azzerata.<button type="button" disabled={busy} onClick={()=>{if(!submitting.current){load();}}}>Riprova connessione</button></div>}
    {error&&<p className="gn-alert" role="alert">{error.includes("orchidea_game_state")?"Game Night non è ancora configurata.":error}</p>}
-   {!state&&!error&&<p>Caricamento arena…</p>}
+   {!state&&!error&&!connectionLost&&<p>Caricamento arena…</p>}
    {state&&<><div className="gn-metrics"><div><small>EVENTO</small><strong>{state.event?.title||"In attesa"}</strong></div><div><small>IL TUO PUNTEGGIO</small><strong>{(demo&&live&&["quiz","impostor"].includes(r.kind)?state.xp-(state.response?.points||0):state.xp)||0} XP</strong></div></div>
    {state.event?.status==="live"&&!state.joined&&<section className="gn-stage gn-admin"><h3>Entra in Game Night</h3><p>Il tuo nome e il punteggio saranno visibili agli altri partecipanti.</p><button disabled={busy} onClick={()=>run("orchidea_game_join",{p_team:""})}>Partecipa</button></section>}
    {showTombola&&<Tombola key={demo?"demo":tombola.id} session={tombola} demo={demo} admin={isAdmin&&state.admin} busy={busy} onAction={tombolaAction} onMark={tombolaMark}/>}
