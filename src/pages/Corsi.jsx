@@ -8,7 +8,14 @@ import CourseDiscovery from "../components/CourseDiscovery.jsx";
 import TeacherProfiles from "../components/TeacherProfiles.jsx";
 
 function isActiveCourse(item) {
-  return item.stato === "attivo" && item.rinnovo_attivo !== false;
+  if (item.stato !== "attivo" || item.rinnovo_attivo === false) return false;
+  // Le iscrizioni possono essere ripetute nello stesso corso in periodi diversi.
+  // Non mostrare in "Attivi" periodi futuri o già conclusi.
+  const today = new Date();
+  const day = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  const start = String(item.data_inizio || item.data_iscrizione || "").slice(0, 10);
+  const end = String(item.data_fine || "").slice(0, 10);
+  return (!start || start <= day) && (!end || end >= day);
 }
 
 const DAY_ORDER = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
@@ -70,7 +77,7 @@ export default function Corsi() {
       } else if (student?.id) {
         const result = await supabase
           .from("iscrizioni_corsi")
-          .select("id, corso_id, stato, data_iscrizione, note, rinnovo_attivo, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala)")
+          .select("id, corso_id, stato, data_iscrizione, data_inizio, data_fine, note, rinnovo_attivo, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala)")
           .eq("tesseramento_id", student.id)
           .order("data_iscrizione", { ascending: false });
         queryError = result.error;
