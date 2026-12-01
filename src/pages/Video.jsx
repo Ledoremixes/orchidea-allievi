@@ -5,7 +5,12 @@ import { formatTime } from "../lib/format.js";
 import { displayLessonDate, videoLessonDate, compareVideosByLessonDate } from "../lib/videoLessonDates.js";
 
 function isActiveEnrollment(enrollment) {
-  return enrollment?.stato === "attivo" && enrollment?.rinnovo_attivo !== false;
+  if (enrollment?.stato !== "attivo" || enrollment?.rinnovo_attivo === false) return false;
+  const today = new Date();
+  const day = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  const start = String(enrollment.data_inizio || enrollment.data_iscrizione || "").slice(0, 10);
+  const end = String(enrollment.data_fine || "").slice(0, 10);
+  return (!start || start <= day) && (!end || end >= day);
 }
 
 function courseLabel(course) {
@@ -70,7 +75,7 @@ export default function Video() {
       } else if (student?.id) {
         const result = await supabase
           .from("iscrizioni_corsi")
-          .select("id, corso_id, stato, rinnovo_attivo, data_iscrizione, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala, attivo)")
+          .select("id, corso_id, stato, rinnovo_attivo, data_iscrizione, data_inizio, data_fine, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala, attivo)")
           .eq("tesseramento_id", student.id)
           .eq("stato", "attivo")
           .neq("rinnovo_attivo", false)
