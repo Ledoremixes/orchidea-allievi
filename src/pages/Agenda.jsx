@@ -21,12 +21,19 @@ function courseOccurrences(rows, days = 35) {
 
   rows.forEach((row) => {
     const course = row.corsi || {};
+    const validFrom = String(row.data_inizio || row.data_iscrizione || "").slice(0, 10);
+    const validUntil = String(row.data_fine || "").slice(0, 10);
     const target = DAY_INDEX[String(course.giorno_settimana || "").toLowerCase()];
     if (target === undefined || !course.ora_inizio) return;
     const cursor = new Date(now);
     const offset = (target - cursor.getDay() + 7) % 7;
     cursor.setDate(cursor.getDate() + offset);
     while (cursor <= end) {
+      const occurrenceDay = isoDate(cursor);
+      if ((validFrom && occurrenceDay < validFrom) || (validUntil && occurrenceDay > validUntil)) {
+        cursor.setDate(cursor.getDate() + 7);
+        continue;
+      }
       occurrences.push({
         id: `course-${row.id}-${isoDate(cursor)}`,
         type: "course",
@@ -52,7 +59,7 @@ export default function Agenda() {
   const load = useCallback(async () => {
     setLoading(true);
     const [courseResult, eventResult, attendanceResult] = await Promise.all([
-      supabase.from("iscrizioni_corsi").select("id, stato, rinnovo_attivo, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala)").eq("tesseramento_id", student.id).eq("stato", "attivo"),
+      supabase.from("iscrizioni_corsi").select("id, stato, rinnovo_attivo, data_inizio, data_iscrizione, data_fine, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala)").eq("tesseramento_id", student.id).eq("stato", "attivo"),
       loadUpcomingEvents({ limit: 40 }),
       loadVisibleEventAttendance(),
     ]);
