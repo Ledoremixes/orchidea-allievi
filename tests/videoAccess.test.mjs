@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterUnblockedEnrollments } from "../src/lib/videoAccess.js";
+import { filterUnblockedEnrollments, getFullySuspendedCourseIds } from "../src/lib/videoAccess.js";
 
 test("the archive removes a suspended course even when the viewer is an admin", () => {
   const ownCourses = [
@@ -19,4 +19,30 @@ test("re-enabling the enrollment restores the course", () => {
 test("two enrollments for a course do not leak a blocked row", () => {
   const courses = [{ id: "old", corso_id: "bachata" }, { id: "new", corso_id: "bachata" }];
   assert.deepEqual(filterUnblockedEnrollments(courses, ["old"]).map((row) => row.id), ["new"]);
+});
+
+test("suspended enrollment retains a course tab without exposing its lessons", () => {
+  const candidate = [
+    { id: "bachata-enrollment", corso_id: "bachata" },
+    { id: "salsa-enrollment", corso_id: "salsa" },
+  ];
+  const allowed = filterUnblockedEnrollments(candidate, ["bachata-enrollment"]);
+  assert.deepEqual(getFullySuspendedCourseIds(candidate, allowed), ["bachata"]);
+});
+
+test("one unsuspended membership to the same course keeps the tab unlocked", () => {
+  const candidate = [
+    { id: "old", corso_id: "bachata" },
+    { id: "new", corso_id: "bachata" },
+  ];
+  const allowed = filterUnblockedEnrollments(candidate, ["old"]);
+  assert.deepEqual(getFullySuspendedCourseIds(candidate, allowed), []);
+});
+
+test("when every enrollment is suspended the course is locked once", () => {
+  const candidate = [
+    { id: "old", corso_id: "bachata" },
+    { id: "new", corso_id: "bachata" },
+  ];
+  assert.deepEqual(getFullySuspendedCourseIds(candidate, []), ["bachata"]);
 });
