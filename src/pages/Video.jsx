@@ -3,7 +3,8 @@ import { useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import { formatTime } from "../lib/format.js";
 import { displayLessonDate, videoLessonDate, compareVideosByLessonDate } from "../lib/videoLessonDates.js";
-import { filterUnblockedEnrollments } from "../lib/videoAccess.js";
+import { filterUnblockedEnrollments, getFullySuspendedCourseIds } from "../lib/videoAccess.js";
+import "../styles/videoSuspendedCourses.css";
 
 function isActiveEnrollment(enrollment) {
   if (enrollment?.stato !== "attivo" || enrollment?.rinnovo_attivo === false) return false;
@@ -48,7 +49,7 @@ export default function Video() {
   const [videosPerPage, setVideosPerPage] = useState(getVideosPerPage);
   const [loading, setLoading] = useState(true);
   const [accessRefreshKey, setAccessRefreshKey] = useState(0);
-  const [suspendedCourseCount, setSuspendedCourseCount] = useState(0);
+  const [suspendedCourseIds, setSuspendedCourseIds] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function Video() {
       setError("");
       setVideos([]);
       setEnrollments([]);
-      setSuspendedCourseCount(0);
+      setSuspendedCourseIds([]);
 
       let enrollmentsData = [];
       let enrollmentsError = null;
@@ -139,13 +140,12 @@ export default function Video() {
         ? candidateEnrollments
         : filterUnblockedEnrollments(candidateEnrollments, suspendedEnrollmentIds);
 
-      const hiddenCourses = new Set(
-        candidateEnrollments
-          .filter((row) => !activeEnrollments.some((active) => active.id === row.id))
-          .map((row) => row.corso_id)
+      // Keep ALL the student's Nova course tabs visible. Only unlocked courses
+      // can load lesson videos; a suspended course shows the payment notice.
+      setSuspendedCourseIds(
+        teacherExperience ? [] : getFullySuspendedCourseIds(candidateEnrollments, activeEnrollments)
       );
-      setSuspendedCourseCount(hiddenCourses.size);
-      setEnrollments(activeEnrollments);
+      setEnrollments(candidateEnrollments);
 
       const courseIds = [...new Set(activeEnrollments.map((enrollment) => enrollment.corso_id).filter(Boolean))];
 
@@ -250,6 +250,13 @@ export default function Video() {
     if (selectedCourseId === "all") return enrolledCourses;
     return enrolledCourses.filter((course) => course.id === selectedCourseId);
   }, [enrolledCourses, selectedCourseId]);
+
+  const selectedCourseIsSuspended = suspendedCourseIds.includes(selectedCourseId);
+  const hasVisibleSuspendedCourse = visibleCourses.some((course) =>
+    suspendedCourseIds.includes(course.id)
+    && (!search || selectedCourseId !== "all"
+      || normalizeText([course.nome, course.livello].join(" ")).includes(normalizeText(search)))
+  );
 
   const videosByCourse = useMemo(() => {
     const groups = filteredVideos.reduce((acc, video) => {
@@ -440,13 +447,6 @@ export default function Video() {
       </div>
 
       {error && <div className="alert error">{error}</div>}
-      {!loading && suspendedCourseCount > 0 && !teacherExperience && (
-        <div className="content-card" role="status">
-          Accesso ai video sospeso per {suspendedCourseCount} {suspendedCourseCount === 1 ? "corso" : "corsi"}.
-          Le iscrizioni restano gestite in Nova. Per riattivare i video contatta la segreteria.
-        </div>
-      )}
-
       {loading ? (
         <div className="content-card">Carico video…</div>
       ) : enrolledCourses.length === 0 ? (
@@ -473,17 +473,24 @@ export default function Video() {
                   <small>{videos.length}</small>
                 </button>
 
-                {enrolledCourses.map((course) => (
-                  <button
-                    type="button"
-                    key={course.id}
-                    className={selectedCourseId === course.id ? "video-course-tab active" : "video-course-tab"}
-                    onClick={() => setSelectedCourseId(course.id)}
-                  >
-                    {course.nome}
-                    <small>{allVideosByCourse[course.id]?.length || 0}</small>
-                  </button>
-                ))}
+                {enrolledCourses.map((course) => {
+                  const isSuspended = suspendedCourseIds.includes(course.id);
+                  return (
+                    <button
+                      type="button"
+                      key={course.id}
+                      className={`video-course-tab${selectedCourseId === course.id ? " active" : ""}${isSuspended ? " video-course-tab-suspended" : ""}`}
+                      aria-pressed={selectedCourseId === course.id}
+                      onClick={() => setSelectedCourseId(course.id)}
+                    >
+                      {course.nome}
+                      {isSuspended
+                        ? <small className="video-tab-locked-count" aria-label="Video sospesi">🔒</small>
+                        : <small>{allVideosByCourse[course.id]?.length || 0}</small>
+                      }
+                    </button>
+                  );
+                })}
               </div>
 
               <input
@@ -496,7 +503,17 @@ export default function Video() {
             </div>
           </div>
 
-          {videos.length === 0 ? (
+          {selectedCourseIsSuspended && (
+            <div className="video-suspended-notice" role="status">
+              <span className="video-suspended-notice-symbol" aria-hidden="true">🔒</span>
+              <div>
+                <strong>Video sospesi</strong>
+                <p>Procedere al pagamento della quota.</p>
+              </div>
+            </div>
+          )}
+
+          {videos.length === 0 && suspendedCourseIds.length === 0 ? (
             <div className="content-card empty-card video-empty-card">
               <h3>Nessun video disponibile</h3>
               <p>Sei iscritto a {enrolledCourses.length} {enrolledCourses.length === 1 ? "corso" : "corsi"}, ma non sono ancora stati pubblicati video.</p>
@@ -525,7 +542,7 @@ export default function Video() {
             </div>
           ) : null}
 
-          {filteredVideos.length === 0 ? (
+          {filteredVideos.length === 0 && !hasVisibleSuspendedCourse ? (
             <div className="content-card empty-card video-empty-card">
               <h3>Nessun video trovato</h3>
               <p>Prova a cambiare corso o a cercare con un’altra parola chiave.</p>
@@ -533,8 +550,11 @@ export default function Video() {
           ) : (
             <div className="video-course-sections">
               {visibleCourses.map((course) => {
+                const isSuspended = suspendedCourseIds.includes(course.id);
                 const courseVideos = videosByCourse[course.id] || [];
-                if (search && courseVideos.length === 0) return null;
+                if (search && courseVideos.length === 0 && !isSuspended) return null;
+                if (search && isSuspended && selectedCourseId === "all"
+                  && !normalizeText([course.nome, course.livello].join(" ")).includes(normalizeText(search))) return null;
 
                 const totalPages = Math.max(1, Math.ceil(courseVideos.length / videosPerPage));
                 const currentPage = Math.min(coursePages[course.id] || 1, totalPages);
@@ -551,14 +571,22 @@ export default function Video() {
                       </div>
 
                       <div className="video-course-section-meta">
-                        <span className="section-counter">{courseVideos.length}</span>
+                        <span className={`section-counter${isSuspended ? " suspended-course-counter" : ""}`}>
+                          {isSuspended ? "🔒" : courseVideos.length}
+                        </span>
                         {courseVideos.length > 0 && (
                           <span className="video-page-badge">Pagina {currentPage} di {totalPages}</span>
                         )}
                       </div>
                     </div>
 
-                    {courseVideos.length === 0 ? (
+                    {isSuspended ? (
+                      <div className="video-suspended-course-state" role="status">
+                        <span className="video-suspended-course-lock" aria-hidden="true">🔒</span>
+                        <strong>Video sospesi</strong>
+                        <p>Procedere al pagamento della quota.</p>
+                      </div>
+                    ) : courseVideos.length === 0 ? (
                       <div className="video-course-empty">
                         <strong>Nessun video per questo corso</strong>
                         <span>Quando verrà pubblicato un ripasso, lo vedrai in questa sezione.</span>
