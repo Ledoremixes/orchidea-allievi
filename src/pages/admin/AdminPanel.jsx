@@ -12,6 +12,7 @@ import { isPaymentOpen } from "../../lib/payments.js";
 import { createVideoThumbnailDataUrl, formatFileSize, optimizeVideoFile } from "../../lib/videoOptimization.js";
 import { todayLessonDate, isValidLessonDate, displayLessonDate, compareVideosByLessonDate } from "../../lib/videoLessonDates.js";
 import "../../styles/video-admin-dates.css";
+import "../../styles/adminPanelPolish.css";
 
 const emptyCourse = {
   nome: "",
