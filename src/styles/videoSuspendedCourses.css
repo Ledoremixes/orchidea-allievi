@@ -1,0 +1,107 @@
+/* A suspended course remains selectable in Archivio Ripassi.
+   Distinct red state and message; access remains gated separately. */
+.video-diary-toolbar .video-course-tab.video-course-tab-suspended {
+  border: 1px solid rgba(255, 117, 129, .43);
+  color: #ffb9c2;
+  background: linear-gradient(132deg, rgba(91, 28, 52, .66), rgba(33, 12, 31, .75));
+  transition: background .2s ease, border-color .2s ease;
+}
+.video-diary-toolbar .video-course-tab.video-course-tab-suspended:hover,
+.video-diary-toolbar .video-course-tab.video-course-tab-suspended.active {
+  color: #fff3f4;
+  border-color: rgba(255, 136, 152, .8);
+  background: linear-gradient(125deg, #772f51, #4a1f3f);
+  box-shadow: inset 0 0 0 1px rgba(255, 178, 189, .12);
+}
+.video-diary-toolbar .video-course-tab .video-tab-locked-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .84rem;
+  min-width: 27px;
+  min-height: 27px;
+  padding: 3px;
+  border-radius: 999px;
+  color: #ffc9d3;
+  background: rgba(255, 127, 149, .12);
+}
+.video-suspended-notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 19px;
+  margin-top: 12px;
+  border-left: 3px solid #ff6b80;
+  border-radius: 14px;
+  background: rgba(93, 18, 42, .16);
+  color: #ffb1be;
+  min-width: 0;
+}
+.video-suspended-notice-symbol {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  border-radius: 12px;
+  background: rgba(255, 88, 112, .11);
+  font-size: 1.15rem;
+}
+.video-suspended-notice > div { min-width: 0; }
+.video-suspended-notice strong {
+  display: block;
+  font-size: 1.04rem;
+  color: #ff8194;
+  line-height: 1.35;
+}
+.video-suspended-notice p {
+  margin: 3px 0 0;
+  color: #ffc3cd;
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.suspended-course-counter {
+  border-color: rgba(255, 129, 150, .4) !important;
+  color: #ffb5c5 !important;
+  background: rgba(255, 104, 132, .1) !important;
+}
+.video-suspended-course-state {
+  text-align: center;
+  padding: clamp(24px, 5vw, 42px) 18px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 19px;
+  background: rgba(12, 6, 18, .16);
+}
+.video-suspended-course-lock {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 4px;
+  border-radius: 18px;
+  background: rgba(255, 116, 135, .12);
+  font-size: 1.55rem;
+}
+.video-suspended-course-state strong {
+  font-size: 1.15rem;
+  color: #ff8194;
+}
+.video-suspended-course-state p {
+  margin: 0;
+  line-height: 1.48;
+  font-size: .94rem;
+  font-weight: 580;
+  color: #ffc3cc;
+}
+@media (max-width: 600px) {
+  .video-suspended-notice {
+    margin-top: 10px;
+    padding: 15px 13px;
+    gap: 10px;
+  }
+  .video-suspended-course-state { padding: 25px 14px; }
+}
