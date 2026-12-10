@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import { formatTime } from "../lib/format.js";
 import { displayLessonDate, videoLessonDate, compareVideosByLessonDate } from "../lib/videoLessonDates.js";
+import { filterUnblockedEnrollments } from "../lib/videoAccess.js";
 
 function isActiveEnrollment(enrollment) {
   if (enrollment?.stato !== "attivo" || enrollment?.rinnovo_attivo === false) return false;
@@ -47,6 +48,7 @@ export default function Video() {
   const [videosPerPage, setVideosPerPage] = useState(getVideosPerPage);
   const [loading, setLoading] = useState(true);
   const [accessRefreshKey, setAccessRefreshKey] = useState(0);
+  const [suspendedCourseCount, setSuspendedCourseCount] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -70,6 +72,7 @@ export default function Video() {
       setError("");
       setVideos([]);
       setEnrollments([]);
+      setSuspendedCourseCount(0);
 
       let enrollmentsData = [];
       let enrollmentsError = null;
@@ -106,10 +109,42 @@ export default function Video() {
         return;
       }
 
-      const activeEnrollments = (enrollmentsData || [])
+      const candidateEnrollments = (enrollmentsData || [])
         .filter(isActiveEnrollment)
         .filter((enrollment) => enrollment.corso_id && enrollment.corsi);
 
+      // Admin users also receive all video metadata through administrative RLS
+      // policies. Filter by the independent video suspension table explicitly:
+      // this screen is the student's library even if the user is an admin.
+      let suspendedEnrollmentIds = [];
+      if (!teacherExperience && candidateEnrollments.length > 0) {
+        const ids = candidateEnrollments.map((row) => row.id).filter(Boolean);
+        const { data: suspensions, error: suspensionError } = await supabase
+          .from("app_video_access_suspensions")
+          .select("enrollment_id")
+          .in("enrollment_id", ids);
+        if (!mounted) return;
+        if (suspensionError) {
+          setError("Non riesco a verificare l'accesso ai video. Riprova: " + suspensionError.message);
+          setSelectedVideo(null);
+          setEnrollments([]);
+          setVideos([]);
+          setLoading(false);
+          return;
+        }
+        suspendedEnrollmentIds = (suspensions || []).map((item) => item.enrollment_id);
+      }
+
+      const activeEnrollments = teacherExperience
+        ? candidateEnrollments
+        : filterUnblockedEnrollments(candidateEnrollments, suspendedEnrollmentIds);
+
+      const hiddenCourses = new Set(
+        candidateEnrollments
+          .filter((row) => !activeEnrollments.some((active) => active.id === row.id))
+          .map((row) => row.corso_id)
+      );
+      setSuspendedCourseCount(hiddenCourses.size);
       setEnrollments(activeEnrollments);
 
       const courseIds = [...new Set(activeEnrollments.map((enrollment) => enrollment.corso_id).filter(Boolean))];
@@ -261,28 +296,83 @@ export default function Video() {
     return Boolean(video?.storage_path || video?.video_url || video?.play_url);
   }
 
+  async function canOpenCourseVideo(video) {
+    if (teacherExperience) return true;
+    if (!student?.id || !video?.corso_id) return false;
+
+    // Check access again at playback, not just when the archive was loaded.
+    // In particular, an admin using their own student profile must not bypass
+    // the suspension through the admin-only Supabase SELECT policy.
+    const { data: latestEnrollments, error: enrollmentError } = await supabase
+      .from("iscrizioni_corsi")
+      .select("id, corso_id, stato, rinnovo_attivo, data_inizio, data_iscrizione, data_fine")
+      .eq("tesseramento_id", student.id)
+      .eq("corso_id", video.corso_id)
+      .eq("stato", "attivo")
+      .neq("rinnovo_attivo", false);
+
+    if (enrollmentError) throw enrollmentError;
+    const valid = (latestEnrollments || []).filter(isActiveEnrollment);
+    if (!valid.length) return false;
+
+    const { data: suspended, error: suspensionError } = await supabase
+      .from("app_video_access_suspensions")
+      .select("enrollment_id")
+      .in("enrollment_id", valid.map((row) => row.id));
+    if (suspensionError) throw suspensionError;
+
+    return filterUnblockedEnrollments(
+      valid, (suspended || []).map((item) => item.enrollment_id)
+    ).length > 0;
+  }
+
   async function openVideo(video) {
     if (!hasPlayableVideo(video) || openingVideoId) return;
 
-    if (!video.storage_path) {
-      const externalUrl = video.play_url || video.video_url;
-      if (externalUrl) window.open(externalUrl, "_blank", "noopener,noreferrer");
-      return;
-    }
+    // An external video may need a synchronous window.open to avoid popup
+    // blockers after the asynchronous access check. Close it if access is denied.
+    const externalUrl = !video.storage_path ? (video.play_url || video.video_url) : "";
+    const externalWindow = externalUrl ? window.open("about:blank", "_blank") : null;
+    if (externalWindow) externalWindow.opener = null;
 
     setOpeningVideoId(video.id);
     setError("");
-    const { data: signedData, error: signedError } = await supabase.storage
-      .from("course-videos")
-      .createSignedUrl(video.storage_path, 60 * 60);
-    setOpeningVideoId(null);
+    try {
+      const allowed = await canOpenCourseVideo(video);
+      if (!allowed) {
+        externalWindow?.close();
+        setSelectedVideo(null);
+        setError("Accesso ai video di questo corso sospeso. Rivolgiti alla segreteria Orchidea.");
+        setAccessRefreshKey((value) => value + 1);
+        return;
+      }
 
-    if (signedError || !signedData?.signedUrl) {
-      setError(signedError?.message || "Non riesco ad aprire il video. Riprova.");
-      return;
+      if (externalUrl) {
+        if (externalWindow && !externalWindow.closed) {
+          externalWindow.location.replace(externalUrl);
+        } else {
+          window.open(externalUrl, "_blank", "noopener,noreferrer");
+        }
+        return;
+      }
+
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from("course-videos")
+        .createSignedUrl(video.storage_path, 60 * 60);
+
+      if (signedError || !signedData?.signedUrl) {
+        setError(signedError?.message || "Non riesco ad aprire il video. Riprova.");
+        return;
+      }
+
+      setSelectedVideo({ ...video, play_url: signedData.signedUrl });
+    } catch (accessError) {
+      externalWindow?.close();
+      setError("Non riesco a verificare l'accesso al video. Riprova: " +
+        (accessError?.message || "errore sconosciuto"));
+    } finally {
+      setOpeningVideoId(null);
     }
-
-    setSelectedVideo({ ...video, play_url: signedData.signedUrl });
   }
 
   function renderVideoCard(video, index) {
@@ -350,6 +440,12 @@ export default function Video() {
       </div>
 
       {error && <div className="alert error">{error}</div>}
+      {!loading && suspendedCourseCount > 0 && !teacherExperience && (
+        <div className="content-card" role="status">
+          Accesso ai video sospeso per {suspendedCourseCount} {suspendedCourseCount === 1 ? "corso" : "corsi"}.
+          Le iscrizioni restano gestite in Nova. Per riattivare i video contatta la segreteria.
+        </div>
+      )}
 
       {loading ? (
         <div className="content-card">Carico video…</div>
