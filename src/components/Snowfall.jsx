@@ -9,7 +9,7 @@ const FLAKES = Array.from({ length: 42 }, (_, index) => {
   const sway = -70 + ((index * 31) % 140);
   return {
     id: index,
-    symbol: index % 4 === 0 ? "✦" : "❄︎",
+    symbol: "❄",
     style: {
       "--snow-left": `${offset}%`,
       "--snow-size": `${size}px`,
