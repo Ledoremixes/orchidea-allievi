@@ -23,6 +23,12 @@ function courseFor(row) {
   return [course.nome || "Corso", course.livello].filter(Boolean).join(" · ");
 }
 
+function initialsFor(row) {
+  const student = row.tesseramenti || {};
+  return [student.nome?.[0], student.cognome?.[0]]
+    .filter(Boolean).join("").toUpperCase() || "O";
+}
+
 function canViewVideosInNova(row) {
   return row.stato === "attivo" && row.rinnovo_attivo !== false;
 }
@@ -101,6 +107,7 @@ export default function AdminVideoAccess({ enrollments = [], onRefresh }) {
   const enabledCount = enrollments.filter((row) =>
     canViewVideosInNova(row) && !blockedIds.has(row.id)).length;
   const suspendedCount = enrollments.filter((row) => blockedIds.has(row.id)).length;
+  const inactiveNovaCount = enrollments.filter((row) => !canViewVideosInNova(row)).length;
 
   async function toggleVideoAccess(row) {
     if (!row?.id || busyId || loading || fetchError || !canViewVideosInNova(row)) return;
@@ -150,53 +157,69 @@ export default function AdminVideoAccess({ enrollments = [], onRefresh }) {
   return (
     <div className="admin-video-access">
       <section className="content-card admin-card video-access-intro">
-        <div>
-          <span className="eyebrow">Accesso ai contenuti</span>
-          <h3>Gestione video dei corsisti</h3>
-          <p>Le iscrizioni ai corsi e i pagamenti vengono gestiti esclusivamente da Nova. Qui puoi sospendere o riattivare l'accesso ai video di uno specifico corso, senza cambiare la quota o lo stato dell'iscrizione in Nova.</p>
+        <div className="video-access-intro-copy">
+          <span className="video-access-kicker"><span aria-hidden="true">✦</span> GESTIONE CONTENUTI</span>
+          <h3>Accesso ai video</h3>
+          <p>Gestisci in pochi tocchi i video riservati agli allievi. Sospendi l'accesso a un singolo corso e riattivalo quando la quota sarà regolarizzata.</p>
+          <div className="video-access-nova-note"><span aria-hidden="true">↗</span> Le iscrizioni e i pagamenti rimangono gestiti esclusivamente su Nova.</div>
         </div>
-        <div className="video-access-summary">
-          <span><strong>{enabledCount}</strong> Accessi abilitati</span>
-          <span><strong>{suspendedCount}</strong> Video sospesi</span>
+        <div className="video-access-summary" aria-label="Riepilogo degli accessi">
+          <div className="video-access-stat is-enabled">
+            <span className="video-access-stat-icon" aria-hidden="true">✓</span>
+            <strong>{enabledCount}</strong>
+            <span>Video abilitati</span>
+          </div>
+          <div className="video-access-stat is-suspended">
+            <span className="video-access-stat-icon" aria-hidden="true">⊘</span>
+            <strong>{suspendedCount}</strong>
+            <span>Video sospesi</span>
+          </div>
+          <div className="video-access-stat is-nova">
+            <span className="video-access-stat-icon" aria-hidden="true">◷</span>
+            <strong>{inactiveNovaCount}</strong>
+            <span>Non attivi in Nova</span>
+          </div>
         </div>
       </section>
 
       <section className="content-card admin-card video-access-register">
         <div className="video-access-register-head">
           <div>
-            <span className="eyebrow">Registro corsi</span>
-            <h3>Trova un allievo</h3>
-            <p className="admin-help-text">Cerca per nome, cognome, email o corso. Gli allievi già iscritti in Nova compaiono automaticamente qui.</p>
+            <span className="eyebrow">Registro accessi</span>
+            <h3>Cerca un allievo</h3>
+            <p className="admin-help-text">Trova rapidamente un tesserato e gestisci l'accesso ai video dei suoi corsi.</p>
           </div>
-          <button type="button" className="mini-btn" onClick={onRefresh}>Aggiorna elenco da Nova</button>
+          <button type="button" className="mini-btn video-access-sync-button" onClick={onRefresh}>
+            <span aria-hidden="true">↻</span> Aggiorna elenco
+          </button>
         </div>
 
         <div className="video-access-filters">
-          <label htmlFor="admin-video-access-search">Cerca allievo o corso
-            <input id="admin-video-access-search" type="search" autoComplete="off"
-              value={query} onChange={(event) => setQuery(event.target.value)}
-              placeholder="Es. Mario Rossi, bachata…" />
+          <label htmlFor="admin-video-access-search">Ricerca rapida
+            <span className="video-access-search-wrap">
+              <span className="video-access-search-icon" aria-hidden="true">⌕</span>
+              <input id="admin-video-access-search" type="search" autoComplete="off"
+                value={query} onChange={(event) => setQuery(event.target.value)}
+                placeholder="Nome, cognome, email o corso…" />
+              {query && <button type="button" className="video-access-clear" aria-label="Cancella ricerca" onClick={() => setQuery("")}>×</button>}
+            </span>
           </label>
-          <label htmlFor="admin-video-access-status">Mostra
+          <label htmlFor="admin-video-access-status">Stato accesso
             <select id="admin-video-access-status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option value="all">Tutti</option>
+              <option value="all">Tutti gli accessi</option>
               <option value="enabled">Video abilitati</option>
               <option value="suspended">Video sospesi</option>
-              <option value="nova">Iscrizioni non attive in Nova</option>
+              <option value="nova">Non attivi in Nova</option>
             </select>
           </label>
-          {query && (
-            <button type="button" className="mini-btn" onClick={() => setQuery("")}>Cancella ricerca</button>
-          )}
         </div>
 
-        {fetchError && <div className="alert error" role="alert">Non riesco a leggere le sospensioni: {fetchError}</div>}
+      {fetchError && <div className="alert error" role="alert">Non riesco a leggere le sospensioni: {fetchError}</div>}
         {actionError && <div className="alert error" role="alert">{actionError}</div>}
         {success && <div className="alert success" role="status">{success}</div>}
         <div className="video-access-results" aria-live="polite">
-          {loading ? "Carico gli accessi ai video…" : String(filtered.length) +
-            (filtered.length === 1 ? " corso trovato" : " corsi trovati") +
-            (query ? " per “" + query + "”" : "")}
+          <span>{loading ? "Caricamento in corso…" : filtered.length + (filtered.length === 1 ? " iscrizione trovata" : " iscrizioni trovate")}</span>
+          {!loading && <small>{query ? "Risultati filtrati per la tua ricerca" : "Dati delle iscrizioni da Nova"}</small>}
         </div>
 
         {!loading && (
@@ -206,25 +229,29 @@ export default function AdminVideoAccess({ enrollments = [], onRefresh }) {
               const activeInNova = canViewVideosInNova(row);
               const disabled = Boolean(fetchError || busyId || !activeInNova);
               return (
-                <article className="video-access-row" key={row.id}>
-                  <div className="video-access-row-main">
-                    <strong>{nameFor(row)}</strong>
-                    <span>{courseFor(row)}</span>
-                    <small>{row.tesseramenti?.email || "Nessuna email"} · {row.corsi?.giorno_settimana || "Giorno da definire"} {formatTime(row.corsi?.ora_inizio)}</small>
-                    <small>Iscrizione dal {formatDate(row.data_inizio || row.data_iscrizione || row.created_at)}</small>
+                <article className={`video-access-row ${blocked ? "is-suspended" : activeInNova ? "is-enabled" : "is-nova-inactive"}`} key={row.id}>
+                  <div className="video-access-row-identity">
+                    <div className="video-access-avatar" aria-hidden="true">{initialsFor(row)}</div>
+                    <div className="video-access-row-main">
+                      <strong>{nameFor(row)}</strong>
+                      <span className="video-access-course-label">{courseFor(row)}</span>
+                      <small>{row.tesseramenti?.email || "Email non presente"}</small>
+                      <small>{row.corsi?.giorno_settimana || "Giorno da definire"} {formatTime(row.corsi?.ora_inizio)} · Iscritto dal {formatDate(row.data_inizio || row.data_iscrizione || row.created_at)}</small>
+                    </div>
                   </div>
                   <div className="video-access-row-actions">
-                    <span className={"status-pill " + (activeInNova && !blocked ? "ok" : "neutral")}>
+                    <span className={`video-access-status ${blocked ? "is-suspended" : activeInNova ? "is-enabled" : "is-nova-inactive"}`}>
+                      <span className="video-access-status-dot" aria-hidden="true" />
                       {statusFor(row, blocked)}
                     </span>
                     {activeInNova ? (
-                      <button type="button" className={"mini-btn " + (!blocked ? "danger" : "")}
+                      <button type="button" className={`video-access-action ${blocked ? "is-reactivate" : "is-suspend"}`}
                         disabled={disabled} onClick={() => toggleVideoAccess(row)}
                         aria-label={(blocked ? "Riattiva" : "Sospendi") + " i video per " + nameFor(row) + " nel corso " + courseFor(row)}>
-                        {busyId === row.id ? "Salvataggio…" : blocked ? "Riattiva" : "Sospendi"}
+                        {busyId === row.id ? "Salvataggio…" : blocked ? "✓ Riattiva" : "⊘ Sospendi"}
                       </button>
                     ) : (
-                      <small className="video-access-nova-hint">Stato del corso gestito da Nova</small>
+                      <small className="video-access-nova-hint">Gestione da Nova</small>
                     )}
                   </div>
                 </article>
