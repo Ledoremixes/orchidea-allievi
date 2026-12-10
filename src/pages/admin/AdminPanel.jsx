@@ -7,6 +7,7 @@ import AttendanceAdmin from "./AttendanceAdmin.jsx";
 import AdminEngagement from "./AdminEngagement.jsx";
 import AdminOnline from "./AdminOnline.jsx";
 import AdminAdvertisements from "./AdminAdvertisements.jsx";
+import AdminVideoAccess from "./AdminVideoAccess.jsx";
 import { isPaymentOpen } from "../../lib/payments.js";
 import { createVideoThumbnailDataUrl, formatFileSize, optimizeVideoFile } from "../../lib/videoOptimization.js";
 import { todayLessonDate, isValidLessonDate, displayLessonDate, compareVideosByLessonDate } from "../../lib/videoLessonDates.js";
@@ -3272,76 +3273,7 @@ export default function AdminPanel() {
   }
 
   function renderEnrollments() {
-    const selectedStudentCurrentEnrollments = selectedStudentId
-      ? enrollments.filter((item) => item.tesseramento_id === selectedStudentId)
-      : [];
-
-    return (
-      <div className="admin-section-stack attendance-enrollments-page">
-        <div className="content-card admin-card enrollment-clean-hero">
-          <div><span className="eyebrow">Iscrizioni corsi</span><h3>Abilita gli allievi al check-in</h3><p className="admin-help-text">Qui colleghi l’allievo ai corsi e gestisci soltanto stato e periodo di frequenza. Prezzi, quote e pagamenti restano in Nova.</p></div>
-          <span className="status-pill neutral">{enrollments.filter((item) => item.stato === "attivo").length} attive</span>
-        </div>
-
-        <div className="admin-section-layout enrollment-clean-layout">
-          <form className="content-card admin-card" onSubmit={handleEnroll}>
-            <span className="eyebrow">Nuova iscrizione</span>
-            <h3>Associa allievo e corsi</h3>
-
-            <label>Allievo
-              <select value={selectedStudentId} onChange={(e) => { setSelectedStudentId(e.target.value); setSelectedCourseIds([]); }} required>
-                <option value="">Seleziona allievo</option>
-                {students.map((student) => <option key={student.id} value={student.id}>{studentSearchLabel(student)}</option>)}
-              </select>
-            </label>
-
-            {selectedStudentId && (
-              <div className="selected-student-enrollments-clean">
-                <strong>Corsi già collegati</strong>
-                {selectedStudentCurrentEnrollments.length ? selectedStudentCurrentEnrollments.map((item) => (
-                  <div key={item.id}>
-                    <span>{item.corsi?.nome || "Corso"} · {item.corsi?.livello || "Livello"}</span>
-                    <span className={item.stato === "attivo" ? "status-pill ok" : "status-pill neutral"}>{item.stato}</span>
-                    <button className="mini-btn" type="button" onClick={() => setEditingStudentEnrollment(item)}>Modifica</button>
-                  </div>
-                )) : <small>Nessun corso ancora collegato.</small>}
-              </div>
-            )}
-
-            <div className="course-choice-grid enrollment-course-choice-grid">
-              {activeCourses.map((course) => {
-                const existing = selectedStudentEnrollmentByCourseId.get(course.id);
-                const selected = selectedCourseIds.includes(course.id);
-                return (
-                  <button type="button" key={course.id} disabled={!selectedStudentId || Boolean(existing)} className={`course-choice-card ${selected ? "selected" : ""} ${existing ? "already-assigned" : ""}`} onClick={() => toggleCourseSelection(course)}>
-                    <span>{existing ? "✓" : selected ? "✓" : "+"}</span>
-                    <strong>{course.nome}</strong>
-                    <small>{course.livello || "Livello"} · {course.giorno_settimana || "Giorno"} {formatTime(course.ora_inizio)}</small>
-                    <em>{existing ? `Già ${existing.stato || "collegato"}` : course.sala || "Sala da definire"}</em>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="form-row"><label>Data inizio<input type="date" value={enrollmentStartDate} onChange={(e) => setEnrollmentStartDate(e.target.value)} /></label><label>Note<input value={enrollmentNote} onChange={(e) => setEnrollmentNote(e.target.value)} placeholder="Opzionale" /></label></div>
-            <button className="primary-btn" type="submit" disabled={!selectedStudentId || selectedCourseIds.length === 0}>Iscrivi ai corsi selezionati</button>
-          </form>
-
-          <section className="content-card admin-card enrollment-register-clean">
-            <div className="card-head"><div><span className="eyebrow">Registro iscrizioni</span><h3>Stato accessi ai corsi</h3></div></div>
-            <div className="compact-list">
-              {enrollments.slice(0, 120).map((item) => (
-                <div className="compact-row with-action" key={item.id}>
-                  <div><strong>{fullName(item.tesseramenti)}</strong><span>{item.corsi?.nome || "Corso"} · {item.corsi?.livello || "Livello"}</span><small>{item.corsi?.giorno_settimana || "Giorno"} {formatTime(item.corsi?.ora_inizio)} · dal {formatDate(item.data_inizio || item.data_iscrizione)}</small></div>
-                  <div className="row-actions"><span className={item.stato === "attivo" ? "status-pill ok" : "status-pill neutral"}>{item.stato || "attivo"}</span><button className="mini-btn" type="button" onClick={() => setEditingStudentEnrollment(item)}>Modifica</button><button className="mini-btn" type="button" onClick={() => handleToggleEnrollment(item)}>{item.stato === "attivo" ? "Sospendi" : "Riattiva"}</button></div>
-                </div>
-              ))}
-              {!enrollments.length && <p className="empty-text">Nessuna iscrizione presente.</p>}
-            </div>
-          </section>
-        </div>
-      </div>
-    );
+    return <AdminVideoAccess enrollments={enrollments} onRefresh={loadAdminData} />;
   }
 
   function renderPaymentRowEditor() {
