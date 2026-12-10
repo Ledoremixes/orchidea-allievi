@@ -65,7 +65,7 @@ const adminSections = [
   { id: "attendance", label: "Presenze", icon: "✓" },
   { id: "students", label: "Tesserati", icon: "◆" },
   { id: "courses", label: "Corsi", icon: "◷" },
-  { id: "enrollments", label: "Iscrizioni", icon: "+" },
+  { id: "enrollments", label: "Iscrizioni", icon: "▣" },
   { id: "videos", label: "Video", icon: "▶" },
   { id: "advertisements", label: "Pubblicità", icon: "✦" },
   { id: "home_showcase", label: "Home app", icon: "✹" },
@@ -4133,7 +4133,7 @@ export default function AdminPanel() {
           </div>
 
           {renderActiveSection()}
-          {renderStudentEnrollmentModal()}
+
           {renderStudentPackageModal()}
         </>
       )}
