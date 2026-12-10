@@ -46,7 +46,21 @@ export default function Video() {
   const [coursePages, setCoursePages] = useState({});
   const [videosPerPage, setVideosPerPage] = useState(getVideosPerPage);
   const [loading, setLoading] = useState(true);
+  const [accessRefreshKey, setAccessRefreshKey] = useState(0);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setAccessRefreshKey((value) => value + 1);
+    const refreshOnVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refreshOnVisible);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refreshOnVisible);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -101,6 +115,7 @@ export default function Video() {
       const courseIds = [...new Set(activeEnrollments.map((enrollment) => enrollment.corso_id).filter(Boolean))];
 
       if (courseIds.length === 0) {
+        setSelectedVideo(null);
         setVideos([]);
         setLoading(false);
         return;
@@ -136,6 +151,7 @@ export default function Video() {
 
       if (!mounted) return;
       setVideos(lightweightVideos);
+      setSelectedVideo((current) => current && !lightweightVideos.some((video) => video.id === current.id) ? null : current);
       setLoading(false);
     }
 
@@ -144,7 +160,7 @@ export default function Video() {
     return () => {
       mounted = false;
     };
-  }, [student?.id, teacher?.profile_id, teacherExperience]);
+  }, [student?.id, teacher?.profile_id, teacherExperience, accessRefreshKey]);
 
   useEffect(() => {
     setCoursePages({});
@@ -340,7 +356,7 @@ export default function Video() {
       ) : enrolledCourses.length === 0 ? (
         <div className="content-card empty-card video-empty-card">
           <h3>Nessun corso attivo collegato</h3>
-          <p>Quando l’admin ti iscriverà a un corso attivo, qui compariranno le lezioni e i ripassi riservati.</p>
+          <p>I video sono disponibili solo per i corsi attivi in Nova con accesso abilitato dalla segreteria. Se un corso è sospeso, i suoi video non sono accessibili.</p>
         </div>
       ) : (
         <>
