@@ -3,6 +3,7 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminRoute from "./components/AdminRoute.jsx";
 import TeacherRoute from "./components/TeacherRoute.jsx";
 import AppShell from "./components/AppShell.jsx";
+import Snowfall from "./components/Snowfall.jsx";
 import Login from "./pages/Login.jsx";
 import SetPassword from "./pages/SetPassword.jsx";
 import Home from "./pages/Home.jsx";
@@ -21,7 +22,9 @@ import AdminPanel from "./pages/admin/AdminPanel.jsx";
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <Snowfall />
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/set-password" element={<SetPassword />} />
 
@@ -53,6 +56,7 @@ export default function App() {
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }
