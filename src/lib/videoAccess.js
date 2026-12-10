@@ -4,3 +4,17 @@ export function filterUnblockedEnrollments(enrollments = [], suspendedEnrollment
   const blocked = new Set(suspendedEnrollmentIds);
   return enrollments.filter((enrollment) => enrollment?.id && !blocked.has(enrollment.id));
 }
+
+/**
+ * Return course IDs for which the student has enrollments but no enrollment
+ * currently allowed to watch lessons. These courses stay visible in the
+ * archive navigation so that a suspended member sees the payment notice.
+ */
+export function getFullySuspendedCourseIds(candidateEnrollments = [], allowedEnrollments = []) {
+  const availableCourses = new Set(allowedEnrollments.map((row) => row?.corso_id).filter(Boolean));
+  return [...new Set(
+    candidateEnrollments
+      .map((row) => row?.corso_id)
+      .filter((courseId) => courseId && !availableCourses.has(courseId))
+  )];
+}
