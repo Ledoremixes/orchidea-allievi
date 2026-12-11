@@ -177,8 +177,7 @@ export default function Profilo() {
       setPhotoUrl(nextUrl);
       window.dispatchEvent(new CustomEvent("orchidea-profile-photo-updated", { detail: { path: uploadedPath, url: nextUrl } }));
 
-      const saving = optimized.originalBytes > 0 ? Math.max(0, Math.round((1 - optimized.compressedBytes / optimized.originalBytes) * 100)) : 0;
-      setMessage(saving > 0 ? `Foto aggiornata · ${saving}% più leggera dell’originale.` : "Foto profilo aggiornata.");
+      setMessage("Foto profilo aggiornata.");
       setCropFile(null);
       return true;
     } catch (uploadError) {
@@ -267,7 +266,7 @@ export default function Profilo() {
       </div>
 
       <div className="student-profile-photo-actions">
-        <button type="button" className="primary-btn slim" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? "Ottimizzazione foto…" : photoPath ? "Cambia foto" : "Aggiungi foto profilo"}</button>
+        <button type="button" className="primary-btn slim" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? "Caricamento foto…" : photoPath ? "Cambia foto" : "Aggiungi foto profilo"}</button>
         {photoPath && <button type="button" className="ghost-btn slim" onClick={handleRemovePhoto} disabled={uploading}>Rimuovi</button>}
       </div>
 
