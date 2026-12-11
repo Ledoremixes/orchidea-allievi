@@ -26,6 +26,7 @@ function dateLabel(value) {
 }
 
 function rankingModeLabel(mode) {
+  if (mode === "teacher_feedback") return "Aspetti da migliorare";
   if (mode === "teacher_scores") return "Valutazione insegnanti";
   if (mode === "manual_points") return "Punti Orchidea";
   return "Mi piace";
@@ -466,8 +467,8 @@ export default function Community() {
 
               {selectedRanking.can_teacher_vote && (
                 <div className="teacher-vote-cta">
-                  <div><strong>Valutazione insegnante</strong><span>I voti restano privati. Puoi anche inviare suggerimenti senza assegnare voti.</span></div>
-                  <button type="button" onClick={openTeacherVoting} disabled={loadingCandidates || selectedRanking.status !== "active"}>{loadingCandidates ? "Carico…" : teacherCandidates.length ? "Aggiorna voti" : "Valuta allievi"}</button>
+                  <div><strong>Valutazione insegnante</strong><span>{selectedRanking.scoring_mode==="teacher_feedback"?"Indica gli aspetti da migliorare, senza voti numerici.":"I voti restano privati. Puoi anche inviare suggerimenti senza assegnare voti."}</span></div>
+                  <button type="button" onClick={openTeacherVoting} disabled={loadingCandidates || selectedRanking.status !== "active"}>{loadingCandidates ? "Carico…" : teacherCandidates.length ? "Aggiorna schede" : "Valuta allievi"}</button>
                 </div>
               )}
 
@@ -482,16 +483,16 @@ export default function Community() {
                       <article className="teacher-candidate-card" key={candidate.tesseramento_id}>
                         <div className="teacher-candidate-identity">
                           <div className="community-avatar small">{candidatePhotos[candidate.tesseramento_id] ? <img src={candidatePhotos[candidate.tesseramento_id]} alt="" /> : <span>{initials(candidate)}</span>}</div>
-                          <div><strong>{fullName(candidate)}</strong><span>{candidate.updated_at ? "Valutazione già salvata" : "Da valutare"}</span></div>
+                          <div><strong>{fullName(candidate)}</strong><span>{selectedRanking.scoring_mode==="teacher_feedback"?(candidate.improvement?.length?"Aspetti selezionati":"Nessun suggerimento"):(candidate.updated_at ? "Valutazione già salvata" : "Da valutare")}</span></div>
                         </div>
-                        <div className="teacher-rating-grid">
+                        {selectedRanking.scoring_mode!=="teacher_feedback"&&<><div className="teacher-rating-grid">
                           <RatingButtons label="Tempo" value={candidate.tempo} onChange={(value) => changeCandidate(candidate.tesseramento_id, "tempo", value)} />
                           <RatingButtons label="Tecnica" value={candidate.tecnica} onChange={(value) => changeCandidate(candidate.tesseramento_id, "tecnica", value)} />
                           <RatingButtons label="Figura completa" value={candidate.figura_completa} onChange={(value) => changeCandidate(candidate.tesseramento_id, "figura_completa", value)} />
                           <RatingButtons label="Feeling" value={candidate.feeling} onChange={(value) => changeCandidate(candidate.tesseramento_id, "feeling", value)} />
                         </div>
-                        <button type="button" className="primary-btn slim" onClick={() => saveTeacherVote(candidate)} disabled={voteBusyId === candidate.tesseramento_id}>{voteBusyId === candidate.tesseramento_id ? "Salvataggio…" : "Salva valutazione"}</button>
-                        <section className="ranking-feedback-card"><div><strong>Da migliorare</strong><small>Seleziona gli aspetti su cui lavorare. Non modifica il punteggio.</small></div><ImprovementChoices value={candidate.improvement} onChange={value=>changeCandidate(candidate.tesseramento_id,"improvement",value)}/><button type="button" className="ghost-btn slim" disabled={Boolean(feedbackBusyId)} onClick={()=>saveFeedback(candidate)}>{feedbackBusyId===candidate.tesseramento_id?"Salvataggio…":"Salva suggerimenti"}</button></section>
+                        <button type="button" className="primary-btn slim" onClick={() => saveTeacherVote(candidate)} disabled={voteBusyId === candidate.tesseramento_id}>{voteBusyId === candidate.tesseramento_id ? "Salvataggio…" : "Salva valutazione"}</button></>}
+                        <section className="ranking-feedback-card"><div><strong>Da migliorare</strong><small>Seleziona gli aspetti su cui lavorare. Non modifica il punteggio.</small></div><ImprovementChoices value={candidate.improvement} onChange={value=>changeCandidate(candidate.tesseramento_id,"improvement",value)}/><button type="button" className="ghost-btn slim" disabled={Boolean(feedbackBusyId)||selectedRanking.status!=="active"} onClick={()=>saveFeedback(candidate)}>{feedbackBusyId===candidate.tesseramento_id?"Salvataggio…":"Salva suggerimenti"}</button></section>
                       </article>
                     ))}
                   </div>
@@ -499,7 +500,8 @@ export default function Community() {
               )}
 
               {myFeedback.length>0&&<section className="ranking-feedback-card ranking-feedback-personal"><span className="eyebrow">SOLO PER TE</span><h3>Su cosa migliorare</h3><p>I suggerimenti dei tuoi insegnanti per continuare a crescere.</p>{myFeedback.map(row=><div key={row.teacher_account_id} className="ranking-feedback-received"><strong>{row.teacher_name||"Insegnante Orchidea"}</strong><div className="ranking-feedback-choices">{IMPROVEMENT_CRITERIA.filter(([key])=>row.criteria.includes(key)).map(([key,label])=><span className="ranking-feedback-tag" key={key}>{label}</span>)}</div></div>)}</section>}
-              <div className="ranking-leaderboard">
+              {selectedRanking.scoring_mode==="teacher_feedback"&&!myFeedback.length&&!selectedRanking.can_teacher_vote&&<div className="community-empty-card">Non hai ancora ricevuto suggerimenti per questa attività.</div>}
+              {selectedRanking.scoring_mode!=="teacher_feedback"&&<div className="ranking-leaderboard">
                 {loadingLeaderboard ? <div className="community-empty-card">Aggiorno la classifica…</div> : leaderboard.map((row) => (
                   <article className={`ranking-row rank-${row.position}`} key={row.tesseramento_id}>
                     <div className="ranking-position">{medalLabel(row.position)}</div>
@@ -509,7 +511,7 @@ export default function Community() {
                   </article>
                 ))}
                 {!loadingLeaderboard && !leaderboard.length && <div className="community-empty-card">{selectedRanking.scoring_mode === "likes" ? "Ancora nessun Mi piace: la classifica comparirà dopo il primo Like, senza mostrare nomi a punteggio zero." : "La classifica comparirà quando verrà registrato il primo punteggio."}</div>}
-              </div>
+              </div>}
             </div>
           )}
         </div>

@@ -26,6 +26,7 @@ const emptyForm = {
 };
 
 function modeLabel(mode) {
+  if (mode === "teacher_feedback") return "Aspetti da migliorare";
   if (mode === "teacher_scores") return "Voti insegnanti";
   if (mode === "manual_points") return "Punti manuali";
   return "Mi piace";
@@ -142,7 +143,7 @@ export default function AdminRankings({ courses = [] }) {
     setMessage("");
     if (!form.title.trim()) return setError("Inserisci il nome della classifica.");
     if (!form.starts_on || !form.ends_on || form.ends_on < form.starts_on) return setError("Controlla le date della classifica.");
-    if (form.scoring_mode === "teacher_scores" && !form.course_id) return setError("Per i voti insegnanti devi selezionare un corso.");
+    if (["teacher_scores","teacher_feedback"].includes(form.scoring_mode) && !form.course_id) return setError("Seleziona un corso per le valutazioni degli insegnanti.");
 
     const payload = {
       title: form.title.trim(),
@@ -152,10 +153,10 @@ export default function AdminRankings({ courses = [] }) {
       starts_on: form.starts_on,
       ends_on: form.ends_on,
       visible: Boolean(form.visible),
-      show_scores_to_students: Boolean(form.show_scores_to_students),
-      first_place_reward_points: Math.max(0, Number(form.first_place_reward_points || 0)),
-      second_place_reward_points: Math.max(0, Number(form.second_place_reward_points || 0)),
-      third_place_reward_points: Math.max(0, Number(form.third_place_reward_points || 0)),
+      show_scores_to_students: form.scoring_mode !== "teacher_feedback" && Boolean(form.show_scores_to_students),
+      first_place_reward_points: form.scoring_mode === "teacher_feedback" ? 0 : Math.max(0, Number(form.first_place_reward_points || 0)),
+      second_place_reward_points: form.scoring_mode === "teacher_feedback" ? 0 : Math.max(0, Number(form.second_place_reward_points || 0)),
+      third_place_reward_points: form.scoring_mode === "teacher_feedback" ? 0 : Math.max(0, Number(form.third_place_reward_points || 0)),
       updated_at: new Date().toISOString(),
     };
 
@@ -216,7 +217,7 @@ export default function AdminRankings({ courses = [] }) {
         <div>
           <span className="eyebrow">Classifiche Orchidea</span>
           <h3>Community, voti e challenge</h3>
-          <p className="admin-help-text">Crea classifiche a tempo, scegli come vengono calcolate e decidi se mostrare i punteggi agli allievi. Oro, argento e bronzo sono automatici.</p>
+          <p className="admin-help-text">Crea classifiche a tempo oppure attività con suggerimenti individuali senza voti.</p>
         </div>
         <span className="rankings-admin-count">{rankings.length} classifiche</span>
       </div>
@@ -250,7 +251,7 @@ export default function AdminRankings({ courses = [] }) {
               </article>
             );
           })}
-          {!rankings.length && <div className="community-empty-card">Nessuna classifica. Creane una dal pannello a destra.</div>}
+          {!rankings.length && <div className="community-empty-card">Nessuna classifica. Creane una con il modulo.</div>}
         </div>
 
         <form id="ranking-admin-editor" className="rankings-admin-editor" onSubmit={saveRanking}>
@@ -263,10 +264,11 @@ export default function AdminRankings({ courses = [] }) {
           <label>Descrizione<textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Spiega agli allievi come funziona…" /></label>
 
           <div className="form-grid two">
-            <label>Tipo di classifica<select value={form.scoring_mode} onChange={(event) => setForm({ ...form, scoring_mode: event.target.value, course_id: event.target.value === "teacher_scores" ? form.course_id : form.course_id })}><option value="likes">Mi piace Community</option><option value="teacher_scores">Voti insegnanti</option><option value="manual_points">Punti manuali Admin</option></select></label>
-            <label>Corso<select value={form.course_id} onChange={(event) => setForm({ ...form, course_id: event.target.value })}><option value="">{form.scoring_mode === "teacher_scores" ? "Seleziona corso" : "Tutti gli allievi"}</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.nome} {course.livello || ""}</option>)}</select></label>
+            <label>Tipo di classifica<select value={form.scoring_mode} onChange={(event) => setForm({ ...form, scoring_mode: event.target.value, course_id: form.course_id })}><option value="likes">Mi piace Community</option><option value="teacher_scores">Voti insegnanti (1–5)</option><option value="teacher_feedback">Aspetti da migliorare (senza voti)</option><option value="manual_points">Punti manuali Admin</option></select></label>
+            <label>Corso<select value={form.course_id} onChange={(event) => setForm({ ...form, course_id: event.target.value })}><option value="">{["teacher_scores","teacher_feedback"].includes(form.scoring_mode) ? "Seleziona corso" : "Tutti gli allievi"}</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.nome} {course.livello || ""}</option>)}</select></label>
           </div>
 
+          {form.scoring_mode==="teacher_feedback"&&<div className="ranking-feedback-card"><strong>Valutazione qualitativa</strong><small>Gli insegnanti selezionano Tempo, Tecnica, Figura completa e Feeling. Ogni allievo vede solo i propri suggerimenti, senza voti, posizioni o premi.</small></div>}
           <div className="form-grid two">
             <label>Inizio<input type="date" value={form.starts_on} onChange={(event) => setForm({ ...form, starts_on: event.target.value })} /></label>
             <label>Fine<input type="date" value={form.ends_on} onChange={(event) => setForm({ ...form, ends_on: event.target.value })} /></label>
@@ -278,27 +280,28 @@ export default function AdminRankings({ courses = [] }) {
               <input type="checkbox" checked={form.visible} onChange={(event) => setForm({ ...form, visible: event.target.checked })} />
               <i className="ranking-admin-toggle" aria-hidden="true"><b /></i>
             </label>
-            <label className={`ranking-admin-switch-row ${form.show_scores_to_students ? "is-on" : "is-off"}`}>
+            {form.scoring_mode!=="teacher_feedback"&&<label className={`ranking-admin-switch-row ${form.show_scores_to_students ? "is-on" : "is-off"}`}>
               <span><strong>Mostra punteggio</strong><small>Se disattivato gli allievi vedono l’ordine, ma non i voti/punti.</small></span>
               <input type="checkbox" checked={form.show_scores_to_students} onChange={(event) => setForm({ ...form, show_scores_to_students: event.target.checked })} />
               <i className="ranking-admin-toggle" aria-hidden="true"><b /></i>
-            </label>
+            </label>}
           </div>
 
-          <div className="ranking-reward-points">
+          {form.scoring_mode!=="teacher_feedback"&&<div className="ranking-reward-points">
             <div><strong>Orchidea Points alla vittoria</strong><span>Verranno assegnati quando chiudi la classifica.</span></div>
             <div className="ranking-reward-grid">
               <label className="gold"><span>🥇 1°</span><input type="number" min="0" value={form.first_place_reward_points} onChange={(event) => setForm({ ...form, first_place_reward_points: event.target.value })} /></label>
               <label className="silver"><span>🥈 2°</span><input type="number" min="0" value={form.second_place_reward_points} onChange={(event) => setForm({ ...form, second_place_reward_points: event.target.value })} /></label>
               <label className="bronze"><span>🥉 3°</span><input type="number" min="0" value={form.third_place_reward_points} onChange={(event) => setForm({ ...form, third_place_reward_points: event.target.value })} /></label>
             </div>
-          </div>
+          </div>}
 
           <button type="submit" className="primary-btn" disabled={saving}>{saving ? "Salvataggio…" : editingId ? "Salva modifiche" : "Crea classifica"}</button>
         </form>
       </div>
 
-      {selected && (
+      {selected?.scoring_mode==="teacher_feedback"&&<div className="ranking-feedback-card"><strong>{selected.title}</strong><small>Attività di miglioramento senza graduatoria. Gli insegnanti del corso possono inviare suggerimenti dalla Community.</small></div>}
+      {selected && selected.scoring_mode!=="teacher_feedback" && (
         <div className="rankings-admin-preview">
           <div className="rankings-preview-head"><div><span className="eyebrow">Anteprima live</span><h4>{selected.title}</h4></div><span>{modeLabel(selected.scoring_mode)}</span></div>
           {previewLoading ? <div className="community-empty-card">Calcolo classifica…</div> : (
