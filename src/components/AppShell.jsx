@@ -143,6 +143,7 @@ export default function AppShell() {
   const isTeacherPath = location.pathname.startsWith("/insegnante");
   const [moreOpen,setMoreOpen]=useState(false);
   useEffect(()=>setMoreOpen(false),[location.pathname]);
+  useEffect(()=>{if(!moreOpen)return;const close=e=>{if(e.key==="Escape")setMoreOpen(false)};document.addEventListener("keydown",close);return()=>document.removeEventListener("keydown",close)},[moreOpen]);
   const [sessionUser, setSessionUser] = useState(null);
   const [student, setStudent] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -287,7 +288,7 @@ export default function AppShell() {
   }
 
   return (
-    <div className="app-layout app-layout-revolution orchidea-native-shell">
+    <div className={`app-layout app-layout-revolution orchidea-native-shell${moreOpen?" os-more-open":""}`}>
       <main className={`main-area ${isAdminPath ? "is-admin-area" : isTeacherPath ? "is-teacher-area" : "is-student-area"}`}>
         {(student || teacher) && !isAdminPath && <InstallAppBanner />}
         <header className="orchidea-app-header" aria-label="Intestazione Orchidea">
@@ -371,7 +372,7 @@ export default function AppShell() {
         ))}
         {<button type="button" className={"bottom-link os-nav-more "+(moreOpen||moreItems.some(x=>x.to===location.pathname)?"active":"")} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><NavIcon name="menu"/><small>Altro</small></button>}
       </nav>
-      {moreOpen&&<div className="os-more" role="dialog" aria-label="Altre sezioni"><button onClick={()=>setMoreOpen(false)}>Chiudi ×</button>{moreItems.map(item=><NavLink key={item.to} to={item.to} onClick={()=>setMoreOpen(false)}><NavIcon name={item.icon}/>{item.label}</NavLink>)}{student&&<NavLink to="/profilo"><NavIcon name="profile"/>Profilo</NavLink>}</div>}
+      {moreOpen&&<><button type="button" className="os-more-backdrop" onClick={()=>setMoreOpen(false)} aria-label="Chiudi menu Altro"/><div className="os-more" role="dialog" aria-modal="true" aria-label="Altre sezioni"><div className="os-more-head"><strong>Il tuo mondo Orchidea</strong><button type="button" onClick={()=>setMoreOpen(false)} aria-label="Chiudi menu">×</button></div>{moreItems.map(item=><NavLink key={item.to} to={item.to} onClick={()=>setMoreOpen(false)}><NavIcon name={item.icon}/>{item.label}</NavLink>)}{student&&<NavLink to="/profilo" onClick={()=>setMoreOpen(false)}><NavIcon name="profile"/>Profilo</NavLink>}</div></>}
     </div>
   );
 }
