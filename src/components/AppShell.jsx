@@ -327,6 +327,7 @@ export default function AppShell() {
             </button>
           </div>
         </header>
+        {location.pathname==="/" && (student||teacher) && !isAdminPath && <div id="orchidea-push-setup"/>}
 
         {loading ? (
           <div className="content-card app-loading-card">Sto caricando il mondo Orchidea…</div>
@@ -356,7 +357,7 @@ export default function AppShell() {
 
       {(student || teacher) && !isAdminPath && (
         <>
-          {(student || teacher) && <NotificationCenter student={student} teacher={teacher} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} onUnreadChange={setUnreadNotifications} />}
+          {(student || teacher) && <NotificationCenter student={student} teacher={teacher} showSetup={location.pathname==="/"} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} onUnreadChange={setUnreadNotifications} />}
           {student && <QuickQrModal student={student} open={quickQrOpen} onClose={() => setQuickQrOpen(false)} />}
           <ClubMode student={student} teacher={teacher} />
         </>

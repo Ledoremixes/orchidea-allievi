@@ -51,6 +51,16 @@ function normalizePushOwner(owner) {
   };
 }
 
+function preferenceKey(owner) {
+  const {studentId,teacherAccountId}=normalizePushOwner(owner);
+  return "orchidea:push-opt-out:"+(studentId||teacherAccountId||"");
+}
+export function pushOptedOut(owner) {
+  try { return localStorage.getItem(preferenceKey(owner))==="1"; } catch { return false; }
+}
+function setPushOptOut(owner,value) {
+  try { if(value)localStorage.setItem(preferenceKey(owner),"1");else localStorage.removeItem(preferenceKey(owner)); } catch {}
+}
 async function saveSubscription(owner, subscription) {
   const { studentId, teacherAccountId } = normalizePushOwner(owner);
   if ((!studentId && !teacherAccountId) || !subscription || !supabase) {
@@ -101,11 +111,16 @@ export async function getCurrentPushSubscription(owner) {
     return { ...info, permission: Notification.permission, subscription: null, synced: false, syncError: "" };
   }
 
-  const subscription = await registration.pushManager.getSubscription();
+  let subscription = await registration.pushManager.getSubscription();
   let synced = false;
   let syncError = "";
+  const optedOut=pushOptedOut(owner);
+  if(owner&&!optedOut&&!info.requiresInstall&&Notification.permission==="granted"&&!subscription){
+    try { subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)}); }
+    catch(error){syncError=error?.message||"Registrazione non riuscita.";}
+  }
 
-  if (subscription && owner) {
+  if (subscription && owner && !optedOut && Notification.permission==="granted" && !info.requiresInstall) {
     try {
       await saveSubscription(owner, subscription);
       synced = true;
@@ -115,7 +130,7 @@ export async function getCurrentPushSubscription(owner) {
     }
   }
 
-  return { ...info, permission: Notification.permission, subscription, synced, syncError };
+  return { ...info, permission: Notification.permission, subscription, synced, syncError, optedOut };
 }
 
 export async function subscribeToPush(owner) {
@@ -128,7 +143,7 @@ export async function subscribeToPush(owner) {
     throw error;
   }
 
-  const permission = await Notification.requestPermission();
+  const permission = Notification.permission==="granted"?"granted":await Notification.requestPermission();
   if (permission !== "granted") {
     const error = new Error("Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del dispositivo.");
     error.code = "PERMISSION_DENIED";
@@ -147,6 +162,7 @@ export async function subscribeToPush(owner) {
   }
 
   const sync = await saveSubscription(owner, subscription);
+  setPushOptOut(owner,false);
   return { subscription, sync };
 }
 
@@ -154,7 +170,7 @@ export async function unsubscribeFromPush(owner) {
   const registration = await getRegistration();
   if (!registration) return;
   const subscription = await registration.pushManager.getSubscription();
-  if (!subscription) return;
+  if (!subscription) {setPushOptOut(owner,true);return;}
 
   const endpoint = subscription.endpoint;
   const { studentId, teacherAccountId } = normalizePushOwner(owner);
@@ -164,5 +180,7 @@ export async function unsubscribeFromPush(owner) {
     if (error) throw error;
   }
 
-  await subscription.unsubscribe();
+  const removed=await subscription.unsubscribe();
+  if(!removed&&await registration.pushManager.getSubscription())throw new Error("Non è stato possibile disattivare le notifiche.");
+  setPushOptOut(owner,true);
 }

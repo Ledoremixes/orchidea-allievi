@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import { loadUpcomingEvents, formatEventDate } from "../lib/events.js";
 import { formatDate, formatTime } from "../lib/format.js";
-import { getCurrentPushSubscription, subscribeToPush, unsubscribeFromPush } from "../lib/pushNotifications.js";
+import { getCurrentPushSubscription, subscribeToPush, unsubscribeFromPush, pushOptedOut } from "../lib/pushNotifications.js";
 
 const DAY_ORDER = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 const SWIPE_DELETE_WIDTH = 88;
@@ -220,13 +221,16 @@ function SwipeNotificationRow({ item, unread, onRead, onDismiss, onClose }) {
   );
 }
 
-export default function NotificationCenter({ student, teacher, open, onClose, onUnreadChange }) {
+export default function NotificationCenter({ student, teacher, open, onClose, onUnreadChange, showSetup = false }) {
   const [items, setItems] = useState([]);
   const [readKeys, setReadKeys] = useState(new Set());
   const [loading, setLoading] = useState(false);
   const [pushState, setPushState] = useState({ loading: true, supported: true, subscription: null, permission: "default", requiresInstall: false, vapidConfigured: true, synced: false, syncError: "" });
   const [pushMessage, setPushMessage] = useState("");
   const [pushTesting, setPushTesting] = useState(false);
+  const [pushBusy,setPushBusy]=useState(false);
+  const [setupDismissed,setSetupDismissed]=useState(false);
+  const pushBusyRef=useRef(false);
   const [deleteMessage, setDeleteMessage] = useState("");
   const teacherAccountId = teacher?.account_id || null;
   const isTeacherExperience = Boolean(teacherAccountId);
@@ -329,7 +333,7 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
   }, [student?.id, teacherAccountId, teacher?.profile_id]);
 
   const refreshPushState = useCallback(async () => {
-    if (!pushOwner) return;
+    if (!pushOwner || pushBusyRef.current) return;
     try {
       const state = await getCurrentPushSubscription(pushOwner);
       setPushState({ ...state, loading: false });
@@ -344,6 +348,12 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
     refreshPushState();
   }, [loadNotifications, refreshPushState]);
 
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==="visible")refreshPushState()};
+    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+    return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)};
+  },[refreshPushState]);
+  useEffect(()=>{setSetupDismissed(false)},[student?.id,teacherAccountId]);
   useEffect(() => {
     if (!open) return;
     loadNotifications();
@@ -422,26 +432,25 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
   }
 
   async function enablePush() {
-    setPushMessage("");
+    if(pushBusyRef.current)return;
+    pushBusyRef.current=true;setPushBusy(true);setPushMessage("");
     try {
       await subscribeToPush(pushOwner);
       setPushMessage("Notifiche push attivate su questo dispositivo.");
-      await refreshPushState();
     } catch (error) {
       setPushMessage(error.message || "Non è stato possibile attivare le notifiche.");
-      await refreshPushState();
-    }
+    } finally {pushBusyRef.current=false;setPushBusy(false);await refreshPushState();}
   }
 
   async function disablePush() {
-    setPushMessage("");
+    if(pushBusyRef.current)return;
+    pushBusyRef.current=true;setPushBusy(true);setPushMessage("");
     try {
       await unsubscribeFromPush(pushOwner);
       setPushMessage("Notifiche push disattivate su questo dispositivo.");
-      await refreshPushState();
     } catch (error) {
       setPushMessage(error.message || "Non è stato possibile disattivare le notifiche.");
-    }
+    } finally {pushBusyRef.current=false;setPushBusy(false);await refreshPushState();}
   }
 
   async function testPush() {
@@ -482,8 +491,6 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
     }
   }
 
-  if (!open) return null;
-
   const browserHasSubscription = Boolean(pushState.subscription && pushState.permission === "granted");
   const pushActive = Boolean(browserHasSubscription && pushState.synced);
   let pushDescription = "Ricevi avvisi di Orchidea anche quando l’app è chiusa.";
@@ -493,6 +500,12 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
   else if (pushActive) pushDescription = "Questo telefono è registrato nel database e può ricevere notifiche anche ad app chiusa.";
   else if (browserHasSubscription && pushState.syncError) pushDescription = `Il browser ha il permesso, ma il telefono non è sincronizzato con il tuo account: ${pushState.syncError}`;
   else if (pushState.permission === "denied") pushDescription = "Le notifiche sono bloccate nelle impostazioni del dispositivo/browser.";
+
+  if(!open){
+    const host=showSetup?document.getElementById("orchidea-push-setup"):null;
+    if(!host||!pushOwner||pushState.loading||!pushState.vapidConfigured||pushActive||pushOptedOut(pushOwner)||setupDismissed||(!pushState.supported&&!pushState.requiresInstall))return null;
+    return createPortal(<section className="orchidea-push-setup-card" aria-label="Notifiche sul telefono"><div className="orchidea-push-setup-head"><span className="push-status-icon" aria-hidden="true">♢</span><div><strong>Non perdere gli avvisi Orchidea</strong><p>Ricevi promemoria delle quote, aggiornamenti dei corsi e comunicazioni anche ad app chiusa.</p></div><button type="button" className="orchidea-push-dismiss" onClick={()=>setSetupDismissed(true)} aria-label="Non ora">×</button></div>{pushState.requiresInstall?<p>Aggiungi Orchidea alla schermata Home di iPhone, poi aprila dall’icona per consentire le notifiche.</p>:pushState.permission==="denied"?<p>Consenti le notifiche nelle impostazioni del dispositivo o del browser.</p>:<button type="button" className="primary-btn slim" disabled={pushBusy} onClick={enablePush}>{pushBusy?"Attivazione…":"Consenti notifiche"}</button>}{pushMessage&&<p role="status">{pushMessage}</p>}</section>,host);
+  }
 
   return (
     <div className="notification-drawer-backdrop" onMouseDown={onClose}>
@@ -510,7 +523,7 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
           </div>
           <div className="push-status-actions">
             {!pushState.loading && pushState.supported && pushState.vapidConfigured && !pushState.requiresInstall && pushState.permission !== "denied" && (
-              <button type="button" className={`push-status-action ${pushActive ? "is-off" : ""}`} onClick={pushActive ? disablePush : enablePush}>
+              <button type="button" className={`push-status-action ${pushActive ? "is-off" : ""}`} disabled={pushBusy||pushTesting} onClick={pushActive ? disablePush : enablePush}>
                 {pushActive ? "Disattiva" : browserHasSubscription ? "Riattiva" : "Attiva"}
               </button>
             )}
