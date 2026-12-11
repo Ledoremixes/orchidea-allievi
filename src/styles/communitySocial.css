@@ -173,3 +173,6 @@ body>.os-portal-host.os-feed .os-sheet .os-vote-summary>button.os-link,:is(.orch
 .os-nav-icon-wrap .os-direct-badge-small{top:-6px;right:-9px;min-width:17px;height:17px;font-size:9px}
 :is(.orchidea-native-shell .os-feed,.orchidea-native-shell.os-feed) button.os-thread-unread{border-color:#c63d9a;background:#35172f}
 :is(.orchidea-native-shell .os-feed,.orchidea-native-shell.os-feed) .os-thread-unread .os-count{background:#d92485;color:white;font-size:.73rem;min-width:22px;text-align:center}
+
+.orchidea-bottom-nav .bottom-link .os-nav-icon-wrap{display:inline-flex;width:auto;height:auto;background:none;border:0;border-radius:0;position:relative;overflow:visible}
+.orchidea-bottom-nav .bottom-link .os-direct-badge{display:inline-flex;width:auto;min-width:17px;height:17px;line-height:1;background:#d92485;border-radius:20px;color:#fff!important;font-size:9px;padding:0 3px}

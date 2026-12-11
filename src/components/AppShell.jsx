@@ -371,7 +371,7 @@ export default function AppShell() {
             aria-label={item.icon==="community"&&unreadDirect?`Community, ${unreadDirect} messaggi non letti`:item.label}
             className={({ isActive }) => `bottom-link ${item.icon === "admin" ? "is-admin-link" : ""} ${isActive ? "active" : ""}`.trim()}
           >
-            <span className="os-nav-icon-wrap"><NavIcon name={item.icon} />{item.icon==="community"&&<DirectBadge count={unreadDirect} small/>}</span>
+            {item.icon==="community"?<div className="os-nav-icon-wrap"><NavIcon name={item.icon}/><DirectBadge count={unreadDirect} small/></div>:<NavIcon name={item.icon}/> }
             <small>{item.label}</small>
           </NavLink>
         ))}
