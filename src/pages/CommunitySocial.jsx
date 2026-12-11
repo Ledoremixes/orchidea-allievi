@@ -24,7 +24,7 @@ export function SocialReport({kind,id,onClose}) {
  return <form className="os-card os-pad os-stack" onSubmit={async e=>{e.preventDefault();setBusy(true);try{await social("report",{kind,id,reason});onClose(true)}catch(x){setError(x.message)}finally{setBusy(false)}}}>
  <strong>Segnala contenuto</strong><textarea aria-label="Motivo della segnalazione" placeholder="Spiega il motivo..." value={reason} onChange={e=>setReason(e.target.value)} required maxLength={500}/>{error&&<p role="alert" className="os-error">{error}</p>}<div className="os-row"><button className="os-primary" disabled={busy||!reason.trim()}>Invia segnalazione</button><button type="button" onClick={()=>onClose(false)}>Annulla</button></div></form>
 }
-function Post({post,me,refresh,onPerson}) {
+export function Post({post,me,refresh,onPerson}) {
  const [comments,setComments]=useState(null),[voters,setVoters]=useState(null),[body,setBody]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[report,setReport]=useState(null),[notice,setNotice]=useState("");
  async function act(action,data={},after){if(busy)return;setBusy(true);setError("");try{await social(action,{post:post.id,...data});await after?.();await refresh()}catch(e){setError(e.message)}finally{setBusy(false)}}
  async function openComments(){try{setComments(comments===null?await social("comments",{post:post.id}):null)}catch(e){setError(e.message)}}

@@ -5,6 +5,7 @@ import { createProfilePhotoSignedUrl, createProfilePhotoBatch } from "../lib/pro
 import GameNight from "./GameNight.jsx";
 import AdminSocial from "./admin/AdminSocial.jsx";
 import { SocialFeed, SocialMessages } from "./CommunitySocial.jsx";
+import ProfilePosts from "../components/ProfilePosts.jsx";
 import { useLocation } from "react-router-dom";
 
 function fullName(person = {}) {
@@ -70,7 +71,7 @@ export default function Community() {
   const adminOnly=isAdmin&&!student&&!teacher;
   useEffect(()=>{setTab(getTab())},[location.search]);
   function openChat(id){setChatTarget(id);setSelectedProfile(null);setTab("messages")}
-  function findPerson(person){setSearch(person?.name||"");setTab("people") }
+  async function findPerson(person){try{const {data,error}=await supabase.rpc("get_community_profiles",{p_search:person?.name||""});if(error)throw error;const match=(data||[]).find(p=>p.tesseramento_id===person?.id);if(!match){setSearch(person?.name||"");setTab("people");return}setSelectedProfile(match);if(match.foto_profilo_path){const url=await createProfilePhotoSignedUrl(match.foto_profilo_path);if(url)setProfilePhotos(x=>({...x,[match.tesseramento_id]:url}))}}catch(e){setError(e.message)}}
   const [search, setSearch] = useState("");
   const [profiles, setProfiles] = useState([]);
   const [profilePhotos, setProfilePhotos] = useState({});
@@ -101,7 +102,7 @@ export default function Community() {
     document.body.style.overflow = "hidden";
     document.body.classList.add("community-profile-open");
     const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.body.classList.contains("os-modal-open")) return;
       if (connections.open) setConnections((current) => ({ ...current, open: false }));
       else setSelectedProfile(null);
     };
@@ -544,6 +545,7 @@ export default function Community() {
                   {(selectedProfile.is_me === true || student?.id === selectedProfile.tesseramento_id) ? "Il tuo profilo" : selectedProfile.liked_by_me ? "Ti piace" : "Mi piace"}
                 </button>
               </div>
+              <ProfilePosts personId={selectedProfile.tesseramento_id}/>
             </div>
           </div>
         </div>

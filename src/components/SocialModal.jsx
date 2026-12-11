@@ -29,8 +29,8 @@ export default function SocialModal({children,onClose,busy=false,story=false,lab
  return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="orchidea-native-shell os-feed os-portal-host"><div className={story?"os-story-overlay":"os-sheet-overlay"} onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose?.()}}>{children}</div></div>,document.body)
 }
 
-export function PhotoPicker({inputRef,file,onChange,busy=false,label="Aggiungi foto"}){
+export function PhotoPicker({inputRef,file,onChange,busy=false,label="Aggiungi foto",accept="image/*"}){
  return <div className="os-photo-picker">
- <input ref={inputRef} type="file" accept="image/*" hidden disabled={busy} onChange={e=>{const selected=e.target.files?.[0];if(selected)onChange(selected);e.target.value=""}}/>
- <button className="os-photo-select" type="button" disabled={busy} onClick={()=>inputRef.current?.click()}><span className="os-photo-select-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg></span><span className="os-photo-select-copy"><strong>{file?"Cambia foto":label}</strong><small>{file?"Seleziona un'altra immagine":"Scegli dalla galleria"}</small></span><span className="os-photo-plus">＋</span></button></div>
+ <input ref={inputRef} type="file" accept={accept} hidden disabled={busy} onChange={e=>{const selected=e.target.files?.[0];if(selected)onChange(selected);e.target.value=""}}/>
+ <button className="os-photo-select" type="button" disabled={busy} onClick={()=>inputRef.current?.click()}><span className="os-photo-select-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg></span><span className="os-photo-select-copy"><strong>{file?(file.type?.startsWith("video/")?"Cambia video":"Cambia foto"):label}</strong><small>{file?"Seleziona un'altra immagine":"Scegli dalla galleria"}</small></span><span className="os-photo-plus">＋</span></button></div>
 }

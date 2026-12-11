@@ -1,3 +1,4 @@
+import ProfilePosts from "../components/ProfilePosts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import ProfilePhotoCropper from "../components/ProfilePhotoCropper.jsx";
@@ -307,6 +308,8 @@ export default function Profilo() {
         )}
 
       </section>
+
+      <ProfilePosts own/>
 
       <form className="student-dance-profile-card" onSubmit={saveCommunityProfile}>
         <div className="student-dance-profile-head">
