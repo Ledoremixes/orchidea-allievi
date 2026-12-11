@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 
 const modalStack=[];
 let savedOverflow=null;
-export default function SocialModal({children,onClose,busy=false,story=false,label="Crea contenuto"}){
+export default function SocialModal({children,onClose,busy=false,story=false,fullscreen=false,label="Crea contenuto"}){
  const root=useRef(null),close=useRef(onClose),locked=useRef(busy);
  close.current=onClose;locked.current=busy;
  useEffect(()=>{
@@ -30,7 +30,7 @@ export default function SocialModal({children,onClose,busy=false,story=false,lab
   fit();viewport?.addEventListener("resize",fit);viewport?.addEventListener("scroll",fit);
   return()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",key);viewport?.removeEventListener("resize",fit);viewport?.removeEventListener("scroll",fit);const i=modalStack.indexOf(node);const wasTop=i===modalStack.length-1;if(i>=0)modalStack.splice(i,1);if(!modalStack.length){body.style.overflow=savedOverflow?.[0]||"";document.documentElement.style.overflow=savedOverflow?.[1]||"";savedOverflow=null;body.classList.remove("os-modal-open")}if(wasTop&&previous?.isConnected)previous.focus?.({preventScroll:true})};
  },[]);
- return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="orchidea-native-shell os-feed os-portal-host" onClick={e=>e.stopPropagation()}><div className={story?"os-story-overlay":"os-sheet-overlay"} onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose?.()}}>{children}</div></div>,document.body)
+ return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="orchidea-native-shell os-feed os-portal-host" onClick={e=>e.stopPropagation()}><div className={fullscreen?"os-fullscreen-overlay":story?"os-story-overlay":"os-sheet-overlay"} onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose?.()}}>{children}</div></div>,document.body)
 }
 
 export function PhotoPicker({inputRef,file,onChange,busy=false,label="Aggiungi foto",accept="image/*"}){
