@@ -248,11 +248,12 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
     setLoading(true);
     setDeleteMessage("");
 
-    const [adminResult, eventsResult] = await Promise.all([
+    const [adminResult, eventsResult, socialResult] = await Promise.all([
       // La RPC filtra lato database le notifiche pertinenti alla persona loggata.
       // In particolare una notifica Community Like non può mai finire ad altri utenti.
       supabase.rpc("get_my_app_notifications", { p_limit: 40 }),
       loadUpcomingEvents({ limit: 8 }),
+      supabase.rpc('orchidea_social_action',{p_action:'notifications',p_data:{}}),
     ]);
 
     let readsQuery = supabase.from("app_notification_reads").select("notification_key");
@@ -299,7 +300,7 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
       videos = videosResult.data || [];
     }
 
-    const adminItems = (adminResult.data || []).map((row) => ({
+    const adminItems = [...(adminResult.data || []), ...(socialResult.data || [])].map((row) => ({
       key: `admin:${row.id}`,
       title: row.title,
       body: row.body,
@@ -342,6 +343,15 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
     loadNotifications();
     refreshPushState();
   }, [loadNotifications, refreshPushState]);
+
+  useEffect(() => {
+    if (!open) return;
+    loadNotifications();
+  }, [open, loadNotifications]);
+  useEffect(() => {
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") loadNotifications(); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [loadNotifications]);
 
   const unreadCount = useMemo(() => items.filter((item) => !readKeys.has(item.key)).length, [items, readKeys]);
 

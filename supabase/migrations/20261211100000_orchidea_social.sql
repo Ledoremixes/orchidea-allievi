@@ -160,6 +160,13 @@ begin
  me:=orchidea_social.actor();
  if me is null then raise exception 'Community disponibile ai corsisti e insegnanti abilitati' using errcode='42501'; end if;
  if p_action='me' then return jsonb_build_object('id',me,'public',orchidea_social.is_public(me),'chat',exists(select 1 from orchidea_social.chat_consent c where c.person=me and c.version=1));
+ elsif p_action='notifications' then
+  select coalesce(jsonb_agg(z order by z.created_at desc),'[]') into result from (
+   select n.id,n.title,n.body,n.category,n.link,n.starts_at,n.created_at from public.app_notifications n
+   where n.audience='student' and n.notification_kind in ('social_post_like','social_comment','social_event_vote','social_message')
+   and public.community_current_tesseramento_id(n.target_tesseramento_id)=me and n.starts_at<=now() and (n.expires_at is null or n.expires_at>now())
+   order by n.created_at desc limit 60
+  ) z; return result;
  elsif p_action='feed' then
   select coalesce(jsonb_agg(z order by z.created_at desc,z.id desc),'[]') into result from (
    select p.id,p.author,orchidea_social.person(p.author) as person,p.body,p.photo,p.event_key,p.event_title,p.event_date,p.created_at,

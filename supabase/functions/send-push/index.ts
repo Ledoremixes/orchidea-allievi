@@ -81,7 +81,8 @@ Deno.serve(async (req) => {
 
   const isCommunityLike = notification.notification_kind === "community_like";
   const isCommunityFollow = notification.notification_kind === "community_follow";
-  const isSocialPersonal = isCommunityLike || isCommunityFollow;
+  const isNewSocial = ["social_post_like","social_comment","social_event_vote","social_message"].includes(notification.notification_kind || "");
+  const isSocialPersonal = isCommunityLike || isCommunityFollow || isNewSocial;
   const isPushTest = notification.notification_kind === "push_test";
 
   // Like e nuovi follower devono essere SEMPRE notifiche personali.
@@ -113,7 +114,9 @@ Deno.serve(async (req) => {
     isOwnPushTest = ownsTarget === true;
   }
 
-  if (isAdmin !== true && !isOwnCommunityLike && !isOwnCommunityFollow && !isOwnPushTest) {
+  const isOwnNewSocial = isNewSocial && notification.audience === "student"
+    && Boolean(notification.target_tesseramento_id) && notification.created_by === callerUser.id;
+  if (isAdmin !== true && !isOwnCommunityLike && !isOwnCommunityFollow && !isOwnPushTest && !isOwnNewSocial) {
     return json({ ok: false, error: "Operazione non consentita." }, 403);
   }
 
