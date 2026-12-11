@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import { createProfilePhotoSignedUrl, createProfilePhotoBatch } from "../lib/profilePhoto.js";
 import GameNight from "./GameNight.jsx";
+import AdminSocial from "./admin/AdminSocial.jsx";
 import { SocialFeed, SocialMessages } from "./CommunitySocial.jsx";
 import { useLocation } from "react-router-dom";
 
@@ -66,6 +67,7 @@ export default function Community() {
   const getTab=()=>{const t=new URLSearchParams(location.search).get("tab");return ["games","rankings","people","messages","feed"].includes(t)?t:"feed"};
   const [tab,setTab]=useState(getTab);
   const [chatTarget,setChatTarget]=useState(null);
+  const adminOnly=isAdmin&&!student&&!teacher;
   useEffect(()=>{setTab(getTab())},[location.search]);
   function openChat(id){setChatTarget(id);setSelectedProfile(null);setTab("messages")}
   function findPerson(person){setSearch(person?.name||"");setTab("people") }
@@ -342,8 +344,8 @@ export default function Community() {
       </div>
 
       <div className="community-tabs os-social-tabs" role="tablist">
-        <button type="button" className={tab === "feed" ? "active" : ""} onClick={() => {setError("");setTab("feed")}}>Bacheca</button>
-        <button type="button" className={tab === "messages" ? "active" : ""} onClick={() => {setError("");setTab("messages")}}>Messaggi</button>
+        <button type="button" className={tab === "feed" ? "active" : ""} onClick={() => {setError("");setTab("feed")}}>{adminOnly?"Moderazione social":"Bacheca"}</button>
+        {!adminOnly&&<button type="button" className={tab === "messages" ? "active" : ""} onClick={() => {setError("");setTab("messages")}}>Messaggi</button>}
         <button type="button" className={tab === "people" ? "active" : ""} onClick={() => { setError(""); setTab("people"); }}>Cerca persone</button>
         <button type="button" className={tab === "rankings" ? "active" : ""} onClick={() => { setError(""); setTab("rankings"); }}>Classifiche</button>
         <button type="button" className={tab === "games" ? "active" : ""} onClick={() => { setError(""); setMessage(""); setTab("games"); }}>Game Night</button>
@@ -352,7 +354,7 @@ export default function Community() {
       {error && !(tab === "people" && profiles.length > 0 && /timeout/i.test(error)) && <div className="alert error">{error}</div>}
       {message && <div className="alert success">{message}</div>}
 
-      {tab === "feed" ? <SocialFeed onSearch={()=>setTab("people")} onMessages={()=>setTab("messages")} onPerson={findPerson}/> : tab === "messages" ? <SocialMessages target={chatTarget} onClearTarget={()=>setChatTarget(null)} onSearch={()=>setTab("people")}/> : tab === "games" ? <GameNight isAdmin={isAdmin} /> : tab === "people" ? (
+      {adminOnly && (tab === "feed" || tab === "messages") ? <AdminSocial/> : tab === "feed" ? <SocialFeed onSearch={()=>setTab("people")} onMessages={()=>setTab("messages")} onPerson={findPerson}/> : tab === "messages" ? <SocialMessages target={chatTarget} onClearTarget={()=>setChatTarget(null)} onSearch={()=>setTab("people")}/> : tab === "games" ? <GameNight isAdmin={isAdmin} /> : tab === "people" ? (
         <>
           <div className="community-search-card">
             <span>⌕</span>
