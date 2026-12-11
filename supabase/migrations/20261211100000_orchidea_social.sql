@@ -87,9 +87,17 @@ declare n uuid; begin
  return n;
 end $$;
 create or replace function public.orchidea_social_photo_access(p_name text,p_write boolean default false) returns boolean language sql stable security definer set search_path='' as $$
- select auth.uid() is not null and ((not p_write and public.is_admin()) or (orchidea_social.actor() is not null and
- (split_part(p_name,'/',1)=auth.uid()::text or (not p_write and exists(select 1 from orchidea_social.posts p where p.photo=p_name and orchidea_social.visible_post(p.id))))))
-$;
+ select auth.uid() is not null and (
+  (not p_write and public.is_admin() and exists(
+    select 1 from orchidea_social.admin_audit a join orchidea_social.reports r on r.id=a.target join orchidea_social.posts p on r.kind='post' and p.id=r.target
+    where a.admin_uid=auth.uid() and a.action='admin_report_detail' and a.created_at>now()-interval '10 minutes' and p.photo=p_name
+  ))
+  or (orchidea_social.actor() is not null and (
+    split_part(p_name,'/',1)=auth.uid()::text
+    or (not p_write and exists(select 1 from orchidea_social.posts p where p.photo=p_name and orchidea_social.visible_post(p.id)))
+  ))
+ )
+$$;
 revoke all on function public.orchidea_social_photo_access(text,boolean) from public,anon;
 grant execute on function public.orchidea_social_photo_access(text,boolean) to authenticated;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -100,6 +108,7 @@ create policy orchidea_social_delete on storage.objects for delete to authentica
 
 create or replace function public.orchidea_social_action(p_action text,p_data jsonb default '{}'::jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
+#variable_conflict use_variable
 declare me uuid; target uuid; pid uuid; tid uuid; other uuid; author_id uuid; n uuid; result jsonb;
  body_text text:=btrim(coalesce(p_data->>'body','')); reason_text text:=btrim(coalesce(p_data->>'reason',''));
  event_id text; event_title text; event_date timestamptz; photo_path text; vote boolean; old_vote boolean; chat orchidea_social.threads%rowtype;
