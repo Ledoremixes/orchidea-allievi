@@ -5,6 +5,7 @@ export async function social(action, data = {}) {
   const { data: result, error } = await supabase.rpc("orchidea_social_action", {p_action:action,p_data:data});
   if(error) throw new Error(error.message);
   if(result?.ok===false) throw new Error("Operazione non consentita.");
+  if(action==="messages") window.dispatchEvent(new Event("orchidea-direct-read"));
   if(result?.notification_id) supabase.functions.invoke("send-push",{body:{notification_id:result.notification_id}}).catch(()=>{});
   return result;
 }

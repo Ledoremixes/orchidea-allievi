@@ -163,3 +163,13 @@ body>.os-portal-host.os-feed .os-sheet .os-vote-summary>button.os-link,:is(.orch
 .os-profile-loading{height:95px;min-height:0;border-radius:12px}
 .os-photo{height:auto}
 .os-portal-host .os-sheet-overlay:has(.os-post-detail),.os-portal-host .os-sheet-overlay:has(.os-public-profile){backdrop-filter:none!important;background:rgba(4,2,8,.90)}
+
+/* Orchidea Direct: gradient vector and shared unread badges. */
+.os-head-actions .os-direct-btn{position:relative;overflow:visible;background:linear-gradient(145deg,#2c1637,#160e21);border-color:#83446f}
+.os-head-actions .os-direct-btn .os-direct-plane{width:28px;height:28px;filter:drop-shadow(0 1px 3px #d82c9a50)}
+.os-head-actions .os-direct-btn.active{border-color:#f45bd0;background:#351638}
+.os-direct-badge{position:absolute;top:-5px;right:-5px;display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 4px;box-sizing:border-box;border-radius:20px;background:#d92485;color:#fff!important;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums;line-height:1;border:2px solid #1b1024;z-index:2;pointer-events:none}
+.os-nav-icon-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;line-height:1;overflow:visible}
+.os-nav-icon-wrap .os-direct-badge-small{top:-6px;right:-9px;min-width:17px;height:17px;font-size:9px}
+:is(.orchidea-native-shell .os-feed,.orchidea-native-shell.os-feed) button.os-thread-unread{border-color:#c63d9a;background:#35172f}
+:is(.orchidea-native-shell .os-feed,.orchidea-native-shell.os-feed) .os-thread-unread .os-count{background:#d92485;color:white;font-size:.73rem;min-width:22px;text-align:center}

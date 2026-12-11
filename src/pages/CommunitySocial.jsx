@@ -9,6 +9,7 @@ import {loadUpcomingEvents,formatEventDate} from "../lib/events.js";
 import "../styles/communitySocial.css";
 import {StoryStrip,StoryComposer} from "./CommunityStories.jsx";
 import SocialModal,{PhotoPicker} from "../components/SocialModal.jsx";
+import {DIRECT_UPDATE_EVENT} from "../lib/useDirectUnread.js";
 
 export function SocialAvatar({person}) {
  const {url}=useSocialMedia("profile-photos",person?.photo);
@@ -73,7 +74,21 @@ export function SocialMessages({target,onClearTarget,onSearch}) {
  async function refreshThreads(){const rows=await social("threads");setThreads(rows);return rows}
  useEffect(()=>{let alive=true;Promise.all([social("me"),social("threads")]).then(([a,b])=>{if(alive){setMe(a);setThreads(b)}}).catch(e=>{if(alive)setError(e.message)});return()=>{alive=false}},[]);
  useEffect(()=>{if(!target||!me?.chat)return;let alive=true;social("start_chat",{person:target}).then(async x=>{if(!alive)return;await refreshThreads();if(alive){setActive(x.id);onClearTarget?.()}}).catch(e=>{if(alive){setError(e.message);onClearTarget?.()}});return()=>{alive=false}},[target,me?.chat]);
- useEffect(()=>{let alive=true;const id=++version.current;setMessages([]);async function load(){try{if(document.visibilityState==="hidden")return;if(active){const rows=await social("messages",{thread:active});if(alive&&id===version.current)setMessages(rows)}if(alive)await refreshThreads()}catch(e){if(alive)setError(e.message)}}load();const timer=setInterval(load,5000);return()=>{alive=false;clearInterval(timer)}},[active]);
+ useEffect(()=>{
+  let alive=true,running=false,queued=false,debounce;const id=++version.current;setMessages([]);
+  async function load(){
+   if(!alive||document.visibilityState==="hidden")return;
+   if(running){queued=true;return}running=true;
+   try{
+    if(active){const rows=await social("messages",{thread:active});if(!alive||id!==version.current)return;setMessages(rows)}
+    const rows=await social("threads");if(alive&&id===version.current)setThreads(rows);
+   }catch(e){if(alive)setError(e.message)}finally{running=false;if(queued&&alive){queued=false;schedule()}}
+  }
+  function schedule(){if(!alive)return;clearTimeout(debounce);debounce=setTimeout(load,100)}
+  load();const timer=setInterval(load,5000);
+  window.addEventListener(DIRECT_UPDATE_EVENT,schedule);window.addEventListener("focus",schedule);document.addEventListener("visibilitychange",schedule);
+  return()=>{alive=false;clearInterval(timer);clearTimeout(debounce);window.removeEventListener(DIRECT_UPDATE_EVENT,schedule);window.removeEventListener("focus",schedule);document.removeEventListener("visibilitychange",schedule)}
+ },[active]);
  useEffect(()=>{bottom.current?.scrollIntoView({block:"nearest"})},[messages.length,active]);
  async function act(action,data={},after){if(busy)return;setBusy(true);setError("");try{await social(action,data);await after?.()}catch(e){setError(e.message)}finally{setBusy(false)}}
  const current=threads.find(t=>t.id===active);
@@ -81,7 +96,7 @@ export function SocialMessages({target,onClearTarget,onSearch}) {
  {error&&<p className="os-error os-card os-pad" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {me&&!me.public&&<div className="os-card os-pad"><small>Rendi visibile il profilo per usare la chat.</small><Link to="/profilo">Impostazioni profilo</Link></div>}
  {me&&<details className="os-card os-chat-settings"><summary>Impostazioni messaggi</summary>{me.public&&<button onClick={()=>act(me.chat?"chat_disable":"chat_accept",{},async()=>setMe(await social("me")))}>{me.chat?"Disattiva nuovi messaggi":"Riattiva messaggi"}</button>}</details>}
- <div className={"os-chat-layout"+(active?" os-chat-active":"")}><div className="os-card os-stack os-pad os-thread-list">{threads.map(t=><button key={t.id} className={"os-thread "+(active===t.id?"os-selected":"")} onClick={()=>setActive(t.id)}><SocialAvatar person={t.person}/><span className="os-grow"><strong>{t.person?.name}</strong><small>{t.preview||"Nuova conversazione"}</small></span><small>{t.last_at?socialDate(t.last_at):""}</small>{t.unread>0&&<b className="os-count">{t.unread}</b>}</button>)}{!threads.length&&<p className="os-muted">Nessuna conversazione. Cerca un compagno per iniziare.</p>}</div>
+ <div className={"os-chat-layout"+(active?" os-chat-active":"")}><div className="os-card os-stack os-pad os-thread-list">{threads.map(t=><button key={t.id} className={"os-thread "+(active===t.id?"os-selected":"")+(t.unread>0?" os-thread-unread":"")} onClick={()=>setActive(t.id)}><SocialAvatar person={t.person}/><span className="os-grow"><strong>{t.person?.name}</strong><small>{t.preview||"Nuova conversazione"}</small></span><small>{t.last_at?socialDate(t.last_at):""}</small>{t.unread>0&&<b className="os-count" aria-label={t.unread+" non letti"}>{t.unread>9?"9+":t.unread}</b>}</button>)}{!threads.length&&<p className="os-muted">Nessuna conversazione. Cerca un compagno per iniziare.</p>}</div>
  {active&&current&&<div className="os-card os-chat"><div className="os-row os-pad"><button className="os-chat-back" aria-label="Torna alle chat" onClick={()=>setActive(null)}>‹</button><SocialAvatar person={current.person}/><strong className="os-grow">{current.person?.name}</strong><details className="os-menu"><summary>•••</summary><div><button onClick={()=>act("block",{thread:active},()=>setNotice("Utente bloccato."))}>Blocca utente</button><button onClick={()=>act("unblock",{thread:active},()=>setNotice("Utente sbloccato."))}>Sblocca utente</button></div></details></div><div className="os-messages">{messages.map(m=><div key={m.id} className={"os-bubble "+(m.sender===me?.id?"mine":"")}><p>{m.body}</p><small>{socialDate(m.created_at)} {m.sender===me?.id&&m.read_at?"✓✓":""}</small>{m.sender!==me?.id&&<button className="os-link" aria-label="Segnala messaggio" onClick={()=>setReport({kind:"message",id:m.id})}>⚑</button>}</div>)}<div ref={bottom}/></div>{report&&<SocialReport {...report} onClose={sent=>{setReport(null);if(sent)setNotice("Segnalazione inviata.")}}/>}{current.locked?<p className="os-pad">Conversazione sospesa dalla moderazione.</p>:me?.chat&&<form className="os-row os-pad" onSubmit={e=>{e.preventDefault();act("send",{thread:active,body},async()=>{setBody("");setMessages(await social("messages",{thread:active}));await refreshThreads()})}}><input value={body} onChange={e=>setBody(e.target.value)} aria-label="Messaggio" placeholder="Scrivi un messaggio…" maxLength={2000}/><button className="os-primary" disabled={busy||!body.trim()}>Invia</button></form>}</div>}
  </div></div>
 }

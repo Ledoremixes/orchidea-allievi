@@ -7,6 +7,7 @@ import AdminSocial from "./admin/AdminSocial.jsx";
 import { SocialFeed, SocialMessages } from "./CommunitySocial.jsx";
 import ProfilePosts from "../components/ProfilePosts.jsx";
 import SocialModal from "../components/SocialModal.jsx";
+import DirectIcon,{DirectBadge} from "../components/DirectIcon.jsx";
 import {cachedMedia,mediaUrl} from "../lib/socialMediaCache.js";
 import { useLocation } from "react-router-dom";
 
@@ -65,7 +66,7 @@ function RatingButtons({ value, onChange, label }) {
 }
 
 export default function Community() {
-  const { student = null, teacher = null, isAdmin = false } = useOutletContext() || {};
+  const { student = null, teacher = null, isAdmin = false, unreadDirect = 0 } = useOutletContext() || {};
   const location = useLocation();
   const getTab=()=>{const t=new URLSearchParams(location.search).get("tab");return ["games","rankings","people","messages","feed"].includes(t)?t:"feed"};
   const [tab,setTab]=useState(getTab);
@@ -339,7 +340,7 @@ export default function Community() {
         <button type="button" className="os-wordmark" onClick={()=>setTab("feed")}>Orchidea <span>community</span></button>
         <div className="os-head-actions">
           <button type="button" aria-label="Cerca persone" className={tab==="people"?"active":""} onClick={()=>setTab("people")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
-          {!adminOnly&&<button type="button" aria-label="Messaggi" className={tab==="messages"?"active":""} onClick={()=>setTab("messages")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="m3 4 18 2-7 15-3-7-8-4 18-4"/></svg></button>}
+          {!adminOnly&&<button type="button" aria-label={unreadDirect?"Messaggi, "+unreadDirect+" non letti":"Messaggi"} className={"os-direct-btn "+(tab==="messages"?"active":"")} onClick={()=>setTab("messages")}><DirectIcon/><DirectBadge count={unreadDirect}/></button>}
         </div>
       </header>
       <div className="os-compact-tabs" role="tablist">

@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import "../styles/communitySocial.css";
 import NotificationCenter from "./NotificationCenter.jsx";
+import useDirectUnread from "../lib/useDirectUnread.js";
+import {DirectBadge} from "./DirectIcon.jsx";
 import QuickQrModal from "./QuickQrModal.jsx";
 import ClubMode from "./ClubMode.jsx";
 import InstallAppBanner from "./InstallAppBanner.jsx";
@@ -154,6 +156,7 @@ export default function AppShell() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickQrOpen, setQuickQrOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const unreadDirect=useDirectUnread(sessionUser?.id,Boolean(student||teacher));
   const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
   const presencePathRef = useRef(location.pathname);
 
@@ -343,7 +346,7 @@ export default function AppShell() {
             {isAdmin && <button className="primary-btn slim" type="button" onClick={() => navigate("/admin")}>Vai al pannello admin</button>}
           </div>
         ) : (
-          <Outlet context={{ student, teacher, isAdmin, sessionUser, displayName }} />
+          <Outlet context={{ student, teacher, isAdmin, sessionUser, displayName, unreadDirect }} />
         )}
       </main>
 
@@ -365,9 +368,10 @@ export default function AppShell() {
             key={item.to}
             to={item.to}
             end={item.end}
+            aria-label={item.icon==="community"&&unreadDirect?`Community, ${unreadDirect} messaggi non letti`:item.label}
             className={({ isActive }) => `bottom-link ${item.icon === "admin" ? "is-admin-link" : ""} ${isActive ? "active" : ""}`.trim()}
           >
-            <NavIcon name={item.icon} />
+            <span className="os-nav-icon-wrap"><NavIcon name={item.icon} />{item.icon==="community"&&<DirectBadge count={unreadDirect} small/>}</span>
             <small>{item.label}</small>
           </NavLink>
         ))}
