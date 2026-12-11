@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminRoute from "./components/AdminRoute.jsx";
 import TeacherRoute from "./components/TeacherRoute.jsx";
@@ -22,9 +22,10 @@ import TeacherDashboard from "./pages/TeacherDashboard.jsx";
 import AdminPanel from "./pages/admin/AdminPanel.jsx";
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <>
-      <Snowfall />
+      {pathname === "/" && <Snowfall />}
       <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/set-password" element={<SetPassword />} />
