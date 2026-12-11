@@ -1,17 +1,21 @@
 import {useEffect,useRef} from "react";
 import {createPortal} from "react-dom";
 
+const modalStack=[];
+let savedOverflow=null;
 export default function SocialModal({children,onClose,busy=false,story=false,label="Crea contenuto"}){
  const root=useRef(null),close=useRef(onClose),locked=useRef(busy);
  close.current=onClose;locked.current=busy;
  useEffect(()=>{
   const previous=document.activeElement,body=document.body;
-  const oldOverflow=body.style.overflow,oldHtmlOverflow=document.documentElement.style.overflow;
-  body.style.overflow="hidden";document.documentElement.style.overflow="hidden";
+  const node=root.current;
+  if(!modalStack.length){savedOverflow=[body.style.overflow,document.documentElement.style.overflow];body.style.overflow="hidden";document.documentElement.style.overflow="hidden"}
+  modalStack.push(node);
   body.classList.add("os-modal-open");
   const frame=requestAnimationFrame(()=>root.current?.focus({preventScroll:true}));
   function key(e){
-   if(e.key==="Escape"&&!locked.current){e.preventDefault();close.current?.()}
+   if(modalStack.at(-1)!==node)return;
+   if(e.key==="Escape"&&!locked.current){e.preventDefault();e.stopImmediatePropagation();close.current?.()}
    if(e.key==="Tab"){
     const list=[...root.current.querySelectorAll('button:not([disabled]), input:not([disabled]):not([hidden]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]')].filter(el=>el.getClientRects().length);
     if(!list.length){e.preventDefault();return}
@@ -24,9 +28,9 @@ export default function SocialModal({children,onClose,busy=false,story=false,lab
   const viewport=window.visualViewport;
   function fit(){if(!root.current||!viewport)return;root.current.style.setProperty("--os-view-height",viewport.height+"px");root.current.style.setProperty("--os-view-top",viewport.offsetTop+"px")}
   fit();viewport?.addEventListener("resize",fit);viewport?.addEventListener("scroll",fit);
-  return()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",key);viewport?.removeEventListener("resize",fit);viewport?.removeEventListener("scroll",fit);body.style.overflow=oldOverflow;document.documentElement.style.overflow=oldHtmlOverflow;body.classList.remove("os-modal-open");if(previous?.isConnected)previous.focus?.({preventScroll:true})};
+  return()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",key);viewport?.removeEventListener("resize",fit);viewport?.removeEventListener("scroll",fit);const i=modalStack.indexOf(node);const wasTop=i===modalStack.length-1;if(i>=0)modalStack.splice(i,1);if(!modalStack.length){body.style.overflow=savedOverflow?.[0]||"";document.documentElement.style.overflow=savedOverflow?.[1]||"";savedOverflow=null;body.classList.remove("os-modal-open")}if(wasTop&&previous?.isConnected)previous.focus?.({preventScroll:true})};
  },[]);
- return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="orchidea-native-shell os-feed os-portal-host"><div className={story?"os-story-overlay":"os-sheet-overlay"} onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose?.()}}>{children}</div></div>,document.body)
+ return createPortal(<div ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="orchidea-native-shell os-feed os-portal-host" onClick={e=>e.stopPropagation()}><div className={story?"os-story-overlay":"os-sheet-overlay"} onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose?.()}}>{children}</div></div>,document.body)
 }
 
 export function PhotoPicker({inputRef,file,onChange,busy=false,label="Aggiungi foto",accept="image/*"}){

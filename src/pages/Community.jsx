@@ -6,6 +6,7 @@ import GameNight from "./GameNight.jsx";
 import AdminSocial from "./admin/AdminSocial.jsx";
 import { SocialFeed, SocialMessages } from "./CommunitySocial.jsx";
 import ProfilePosts from "../components/ProfilePosts.jsx";
+import SocialModal from "../components/SocialModal.jsx";
 import { useLocation } from "react-router-dom";
 
 function fullName(person = {}) {
@@ -95,24 +96,6 @@ export default function Community() {
   const [error, setError] = useState("");
 
   const selectedRanking = useMemo(() => rankings.find((row) => row.id === selectedRankingId) || null, [rankings, selectedRankingId]);
-
-  useEffect(() => {
-    if (!selectedProfile && !connections.open) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.body.classList.add("community-profile-open");
-    const onKeyDown = (event) => {
-      if (event.key !== "Escape" || document.body.classList.contains("os-modal-open")) return;
-      if (connections.open) setConnections((current) => ({ ...current, open: false }));
-      else setSelectedProfile(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.body.classList.remove("community-profile-open");
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [selectedProfile, connections.open]);
 
   useEffect(() => {
     if(tab!=="people")return;
@@ -497,18 +480,15 @@ export default function Community() {
       )}
 
       {selectedProfile && (
-        <div className="community-profile-modal-overlay" role="presentation" onMouseDown={() => setSelectedProfile(null)}>
-          <div className="community-profile-modal" role="dialog" aria-modal="true" aria-label={`Profilo di ${fullName(selectedProfile)}`} onMouseDown={(event) => event.stopPropagation()}>
-            <button type="button" className="community-profile-modal-close" onClick={() => setSelectedProfile(null)} aria-label="Chiudi profilo">×</button>
-            <div className="community-profile-modal-photo">
+        <SocialModal label={`Profilo di ${fullName(selectedProfile)}`} onClose={()=>setSelectedProfile(null)}><div className="os-sheet os-card os-public-profile"><div className="os-row os-between os-profile-modal-head"><h3>Profilo</h3><button type="button" onClick={()=>setSelectedProfile(null)} aria-label="Chiudi profilo">×</button></div><div className="os-profile-modal-scroll"><div className="os-public-profile-top"><div className="os-public-avatar">
               {profilePhotos[selectedProfile.tesseramento_id]
                 ? <img src={profilePhotos[selectedProfile.tesseramento_id]} alt={`Foto profilo di ${fullName(selectedProfile)}`} />
                 : <span>{initials(selectedProfile)}</span>}
             </div>
-            <div className="community-profile-modal-content">
+            <div className="os-public-profile-name">
               <span className="eyebrow">{selectedProfile.is_teacher ? "Insegnante Orchidea" : "Ballerino Orchidea"}</span>
               <h2>{fullName(selectedProfile)}</h2>
-              {selectedProfile.follows_me && !selectedProfile.is_me && <span className="community-follows-you">Ti segue</span>}
+              {selectedProfile.follows_me && !selectedProfile.is_me && <span className="community-follows-you">Ti segue</span>}</div></div>
               <div className="community-profile-modal-stats">
                 <button type="button" onClick={() => openConnections(selectedProfile, "followers")}><strong>{selectedProfile.followers_count || 0}</strong><span>Follower</span></button>
                 <button type="button" onClick={() => openConnections(selectedProfile, "following")}><strong>{selectedProfile.following_count || 0}</strong><span>Seguiti</span></button>
@@ -547,13 +527,11 @@ export default function Community() {
               </div>
               <ProfilePosts personId={selectedProfile.tesseramento_id}/>
             </div>
-          </div>
-        </div>
+          </div></SocialModal>
       )}
 
       {connections.open && (
-        <div className="community-connections-overlay" role="presentation" onMouseDown={() => setConnections((current) => ({ ...current, open: false }))}>
-          <div className="community-connections-modal" role="dialog" aria-modal="true" aria-label={connections.title} onMouseDown={(event) => event.stopPropagation()}>
+        <SocialModal label={connections.title} onClose={()=>setConnections(current=>({...current,open:false}))}><div className="os-sheet os-card os-connections-sheet">
             <div className="community-connections-head">
               <div><span className="eyebrow">Orchidea Social</span><h3>{connections.title}</h3></div>
               <button type="button" onClick={() => setConnections((current) => ({ ...current, open: false }))} aria-label="Chiudi">×</button>
@@ -577,8 +555,7 @@ export default function Community() {
               })}
               {!connections.loading && !connections.error && !connections.rows.length && <div className="community-empty-card">Nessuna persona da mostrare. I profili privati non sono visibili nelle liste pubbliche.</div>}
             </div>
-          </div>
-        </div>
+          </div></SocialModal>
       )}
     </section>
   );

@@ -2,7 +2,7 @@ import ProfilePosts from "../components/ProfilePosts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import ProfilePhotoCropper from "../components/ProfilePhotoCropper.jsx";
-import MedicalCertificateCard from "../components/MedicalCertificateCard.jsx";
+
 import { createProfilePhotoSignedUrl, removeProfilePhoto } from "../lib/profilePhoto.js";
 import { supabase } from "../lib/supabaseClient.js";
 
@@ -14,24 +14,9 @@ function initials(student = {}) {
     .join("") || "O";
 }
 
-function formatDate(value) {
-  if (!value) return "Non indicata";
-  const raw = String(value).slice(0, 10);
-  const date = new Date(`${raw}T12:00:00`);
-  return Number.isNaN(date.getTime()) ? raw : date.toLocaleDateString("it-IT", { day: "2-digit", month: "long", year: "numeric" });
-}
-
-function DataItem({ label, value, wide = false }) {
-  return (
-    <div className={`student-profile-data-item${wide ? " is-wide" : ""}`}>
-      <span>{label}</span>
-      <strong>{value || "Non indicato"}</strong>
-    </div>
-  );
-}
-
 export default function Profilo() {
-  const { student = {}, teacher = null, sessionUser = null } = useOutletContext() || {};
+  const { student: member, teacher = null } = useOutletContext() || {};
+  const student=member||{};
   const fileRef = useRef(null);
   const [photoUrl, setPhotoUrl] = useState("");
   const [photoPath, setPhotoPath] = useState(student.foto_profilo_path || "");
@@ -44,6 +29,10 @@ export default function Profilo() {
   const [customDanceStyle, setCustomDanceStyle] = useState("");
   const [communityPublic, setCommunityPublic] = useState(student.profilo_community_pubblico !== false);
   const [savingCommunity, setSavingCommunity] = useState(false);
+  const [editing,setEditing]=useState(false);
+  const [savedProfile,setSavedProfile]=useState({bio:student.bio_ballerino||"",styles:Array.isArray(student.balli_preferiti)?student.balli_preferiti:[],public:student.profilo_community_pubblico!==false});
+  useEffect(()=>{let active=true;if(!student.id)return;supabase.rpc("get_my_tesseramento").maybeSingle().then(({data,error})=>{if(active&&data&&!error){const current={bio:data.bio_ballerino||"",styles:Array.isArray(data.balli_preferiti)?data.balli_preferiti:[],public:data.profilo_community_pubblico!==false};setSavedProfile(current);setDanceBio(current.bio);setDanceStyles(current.styles);setCommunityPublic(current.public)}});return()=>{active=false}},[student.id]);
+  function openEdit(){setDanceBio(savedProfile.bio);setDanceStyles(savedProfile.styles);setCommunityPublic(savedProfile.public);setCustomDanceStyle("");setError("");setMessage("");setEditing(true)}
   const [socialStats, setSocialStats] = useState({ followers_count: 0, following_count: 0, likes_count: 0 });
   const [socialList, setSocialList] = useState({ kind: "", rows: [], loading: false, error: "" });
   const [socialListPhotos, setSocialListPhotos] = useState({});
@@ -120,7 +109,7 @@ export default function Profilo() {
   }
 
   const fullName = useMemo(() => `${student.nome || ""} ${student.cognome || ""}`.trim() || (teacher ? "Insegnante Orchidea" : "Allievo Orchidea"), [student.nome, student.cognome, teacher]);
-  const fiscalCode = student.cf || student.codice_fiscale || "";
+
 
   async function savePhotoPath(nextPath) {
     const { data, error: rpcError } = await supabase.rpc("set_my_profile_photo", { p_path: nextPath || null });
@@ -238,7 +227,9 @@ export default function Profilo() {
       setError(saveError?.message || "Non riesco ad aggiornare il profilo Community.");
       return;
     }
-    setMessage("Profilo ballerino aggiornato. Le modifiche sono già visibili nella Community.");
+    setSavedProfile({bio:danceBio.trim(),styles:[...danceStyles],public:communityPublic});
+    setEditing(false);
+    setMessage("Profilo aggiornato.");
   }
 
   if (!student?.id) {
@@ -251,47 +242,22 @@ export default function Profilo() {
 
   return (
     <section className="page-section orchidea-page student-profile-page-v1">
-      <div className="student-profile-app-hero">
-        <div className="student-profile-photo-shell">
-          {photoUrl ? <img src={photoUrl} alt={`Foto profilo di ${fullName}`} /> : <span>{initials(student)}</span>}
-          <button type="button" className="student-profile-photo-edit" onClick={() => fileRef.current?.click()} disabled={uploading} aria-label="Cambia foto profilo">
-            {uploading ? "…" : "+"}
-          </button>
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => handlePhoto(event.target.files?.[0])} />
-        </div>
-        <div className="student-profile-app-title">
-          <span className="eyebrow">Il tuo profilo</span>
-          <h1>{fullName}</h1>
-          <p>{student.email || sessionUser?.email || "Account Orchidea"}</p>
-        </div>
-      </div>
-
-      <div className="student-profile-photo-actions">
-        <button type="button" className="primary-btn slim" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? "Caricamento foto…" : photoPath ? "Cambia foto" : "Aggiungi foto profilo"}</button>
-        {photoPath && <button type="button" className="ghost-btn slim" onClick={handleRemovePhoto} disabled={uploading}>Rimuovi</button>}
-      </div>
-
-      {error && <div className="alert error">{error}</div>}
-      {message && <div className="alert success">{message}</div>}
-
-      <MedicalCertificateCard studentId={student.id} />
-
-      <section className="student-profile-likes-card student-profile-social-card">
-        <div className="student-profile-likes-summary">
-          <div className="student-profile-likes-icon">◎</div>
-          <div>
-            <span className="eyebrow">Orchidea Social</span>
-            <h2>La tua Community</h2>
-            <p>{teacher ? "Segui allievi e colleghi, scopri chi ti segue e chi apprezza il tuo profilo." : "Segui i tuoi compagni, scopri chi ti segue e chi apprezza il tuo profilo ballerino."}</p>
-          </div>
-        </div>
-
+      <div className="os-own-profile">
+        <div className="os-own-profile-head"><div className="student-profile-photo-shell os-own-avatar">{photoUrl?<img src={photoUrl} alt="Foto profilo"/>:<span>{initials(student)}</span>}<button type="button" className="student-profile-photo-edit" onClick={()=>fileRef.current?.click()} disabled={uploading} aria-label="Cambia foto profilo">{uploading?"…":"+"}</button><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event=>handlePhoto(event.target.files?.[0])}/></div>
+        <div className="os-own-name"><span className="eyebrow">{teacher?"Insegnante Orchidea":"Ballerino Orchidea"}</span><h1>{fullName}</h1><small>{savedProfile.public?"Profilo Community":"Profilo privato"}</small></div></div>
         <div className="profile-social-stats">
           <button type="button" className={socialList.kind === "followers" ? "active" : ""} onClick={() => openSocialList("followers")}><strong>{socialStats.followers_count}</strong><span>Follower</span></button>
           <button type="button" className={socialList.kind === "following" ? "active" : ""} onClick={() => openSocialList("following")}><strong>{socialStats.following_count}</strong><span>Seguiti</span></button>
           <button type="button" className={socialList.kind === "likes" ? "active" : ""} onClick={() => openSocialList("likes")}><strong>{socialStats.likes_count}</strong><span>Mi piace</span></button>
         </div>
 
+
+        {savedProfile.bio&&<p className="os-own-bio">{savedProfile.bio}</p>}
+        {!!savedProfile.styles.length&&<div className="community-style-chips">{savedProfile.styles.map(style=><span key={style}>{style}</span>)}</div>}
+        <div className="os-own-actions"><button type="button" className="primary-btn" onClick={openEdit}>Modifica profilo</button><a className="ghost-btn" href="/community">Community</a></div>
+      </div>
+      {error&&<div className="alert error">{error}</div>}
+      {message&&<div className="alert success">{message}</div>}
         {socialList.kind && (
           <div className="profile-likers-list profile-social-list">
             {socialList.loading && <div className="profile-social-empty">Carico i profili…</div>}
@@ -307,13 +273,10 @@ export default function Profilo() {
           </div>
         )}
 
-      </section>
 
-      <ProfilePosts own/>
-
-      <form className="student-dance-profile-card" onSubmit={saveCommunityProfile}>
+      {editing&&<><div className="student-profile-photo-actions"><button type="button" className="ghost-btn" disabled={uploading} onClick={()=>fileRef.current?.click()}>{photoPath?"Cambia foto":"Aggiungi foto"}</button>{photoPath&&<button type="button" className="ghost-btn" disabled={uploading} onClick={handleRemovePhoto}>Rimuovi foto</button>}</div>      <form className="student-dance-profile-card" onSubmit={saveCommunityProfile}>
         <div className="student-dance-profile-head">
-          <div><span className="eyebrow">Profilo ballerino</span><h2>Raccontati alla Community</h2><p>Una mini bio, i tuoi balli preferiti e un profilo che i compagni possono trovare e apprezzare.</p></div>
+          <div><span className="eyebrow">Profilo ballerino</span><h2>Modifica profilo</h2><p>Aggiorna la tua bio, i balli preferiti e la visibilità.</p></div>
           <label className={`community-public-toggle ${communityPublic ? "is-visible" : "is-hidden"}`}>
             <input className="community-public-toggle-input" type="checkbox" checked={communityPublic} onChange={(event) => setCommunityPublic(event.target.checked)} />
             <span className="community-public-toggle-copy"><strong>{communityPublic ? "Visibile nella Community" : "Profilo privato"}</strong><small>{communityPublic ? "Compagni e classifiche pubbliche possono mostrarti" : "Non compari a compagni o classifiche pubbliche"}</small></span>
@@ -330,9 +293,11 @@ export default function Profilo() {
           {danceStyles.length > 0 && <div className="student-selected-styles">{danceStyles.map((style) => <button type="button" key={style} onClick={() => toggleDanceStyle(style)}>{style} ×</button>)}</div>}
         </div>
 
-        <div className="student-dance-profile-actions"><button type="submit" className="primary-btn" disabled={savingCommunity}>{savingCommunity ? "Salvataggio…" : "Salva profilo ballerino"}</button><a href="/community" className="ghost-btn">Apri Community</a></div>
+        <div className="student-dance-profile-actions"><button type="submit" className="primary-btn" disabled={savingCommunity}>{savingCommunity ? "Salvataggio…" : "Salva profilo ballerino"}</button><button type="button" className="ghost-btn" disabled={savingCommunity} onClick={()=>setEditing(false)}>Annulla</button></div>
       </form>
 
+</>}
+      <ProfilePosts own/>
       {cropFile && (
         <ProfilePhotoCropper
           file={cropFile}
@@ -342,34 +307,7 @@ export default function Profilo() {
         />
       )}
 
-      <div className="student-profile-info-card">
-        <div className="student-profile-info-head">
-          <div><span className="eyebrow">Dati personali</span><h2>La tua anagrafica Orchidea</h2></div>
-          <span className={student.tessera_attiva !== false ? "status-pill ok" : "status-pill warn"}>{student.tessera_attiva !== false ? "Tessera attiva" : "Da verificare"}</span>
-        </div>
 
-        <div className="student-profile-data-grid">
-          <DataItem label="Nome" value={student.nome} />
-          <DataItem label="Cognome" value={student.cognome} />
-          <DataItem label="Email" value={student.email || sessionUser?.email} wide />
-          <DataItem label="Telefono" value={student.telefono} />
-          <DataItem label="Codice fiscale" value={fiscalCode} />
-          <DataItem label="Data di nascita" value={formatDate(student.nascita || student.data_nascita)} />
-          <DataItem label="Luogo di nascita" value={student.luogo || student.luogo_nascita} />
-          <DataItem label="Residenza" value={student.residenza} wide />
-        </div>
-      </div>
-
-      <div className="student-profile-membership-card">
-        <div><span>Numero tessera</span><strong>{student.numero_tessera || "Da assegnare"}</strong></div>
-        <div><span>Stagione</span><strong>{student.stagione || "2026/2027"}</strong></div>
-        <div><span>Profilo</span><strong>{student.is_corsista ? "Corsista Orchidea" : "Associato Orchidea"}</strong></div>
-      </div>
-
-      <div className="student-profile-help-card">
-        <strong>Vedi un dato non corretto?</strong>
-        <p>Per proteggere la tua anagrafica, nome, contatti e codice fiscale non sono modificabili direttamente dall’app. Puoi chiedere la correzione alla segreteria Orchidea.</p>
-      </div>
     </section>
   );
 }

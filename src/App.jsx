@@ -15,6 +15,7 @@ import Video from "./pages/Video.jsx";
 import Eventi from "./pages/Eventi.jsx";
 import Agenda from "./pages/Agenda.jsx";
 import Profilo from "./pages/Profilo.jsx";
+import DatiDocumenti from "./pages/DatiDocumenti.jsx";
 import Community from "./pages/Community.jsx";
 import KioskCheckIn from "./pages/KioskCheckIn.jsx";
 import TeacherDashboard from "./pages/TeacherDashboard.jsx";
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="eventi" element={<Eventi />} />
           <Route path="agenda" element={<Agenda />} />
           <Route path="profilo" element={<Profilo />} />
+          <Route path="dati-documenti" element={<DatiDocumenti />} />
           <Route path="community" element={<Community />} />
 
           <Route element={<TeacherRoute />}>
