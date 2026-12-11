@@ -3,6 +3,8 @@ import { useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import { createProfilePhotoSignedUrl, createProfilePhotoBatch } from "../lib/profilePhoto.js";
 import GameNight from "./GameNight.jsx";
+import { SocialFeed, SocialMessages } from "./CommunitySocial.jsx";
+import { useLocation } from "react-router-dom";
 
 function fullName(person = {}) {
   return `${person.nome || ""} ${person.cognome || ""}`.trim() || "Profilo Orchidea";
@@ -60,7 +62,13 @@ function RatingButtons({ value, onChange, label }) {
 
 export default function Community() {
   const { student = null, teacher = null, isAdmin = false } = useOutletContext() || {};
-  const [tab, setTab] = useState(()=>new URLSearchParams(window.location.search).get("tab")==="games"?"games":teacher && !student ? "rankings" : "people");
+  const location = useLocation();
+  const getTab=()=>{const t=new URLSearchParams(location.search).get("tab");return ["games","rankings","people","messages","feed"].includes(t)?t:"feed"};
+  const [tab,setTab]=useState(getTab);
+  const [chatTarget,setChatTarget]=useState(null);
+  useEffect(()=>{setTab(getTab())},[location.search]);
+  function openChat(id){setChatTarget(id);setSelectedProfile(null);setTab("messages")}
+  function findPerson(person){setSearch(person?.name||"");setTab("people") }
   const [search, setSearch] = useState("");
   const [profiles, setProfiles] = useState([]);
   const [profilePhotos, setProfilePhotos] = useState({});
@@ -105,6 +113,7 @@ export default function Community() {
 
   useEffect(() => {
     if(tab!=="people")return;
+    if(search.trim().length<2){setProfiles([]);setLoadingProfiles(false);return;}
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoadingProfiles(true);
@@ -332,8 +341,10 @@ export default function Community() {
         <div className="community-hero-mark">♥</div>
       </div>
 
-      <div className="community-tabs" role="tablist">
-        <button type="button" className={tab === "people" ? "active" : ""} onClick={() => { setError(""); setTab("people"); }}>Compagni</button>
+      <div className="community-tabs os-social-tabs" role="tablist">
+        <button type="button" className={tab === "feed" ? "active" : ""} onClick={() => {setError("");setTab("feed")}}>Bacheca</button>
+        <button type="button" className={tab === "messages" ? "active" : ""} onClick={() => {setError("");setTab("messages")}}>Messaggi</button>
+        <button type="button" className={tab === "people" ? "active" : ""} onClick={() => { setError(""); setTab("people"); }}>Cerca persone</button>
         <button type="button" className={tab === "rankings" ? "active" : ""} onClick={() => { setError(""); setTab("rankings"); }}>Classifiche</button>
         <button type="button" className={tab === "games" ? "active" : ""} onClick={() => { setError(""); setMessage(""); setTab("games"); }}>Game Night</button>
       </div>
@@ -341,7 +352,7 @@ export default function Community() {
       {error && !(tab === "people" && profiles.length > 0 && /timeout/i.test(error)) && <div className="alert error">{error}</div>}
       {message && <div className="alert success">{message}</div>}
 
-      {tab === "games" ? <GameNight isAdmin={isAdmin} /> : tab === "people" ? (
+      {tab === "feed" ? <SocialFeed onSearch={()=>setTab("people")} onMessages={()=>setTab("messages")} onPerson={findPerson}/> : tab === "messages" ? <SocialMessages target={chatTarget} onClearTarget={()=>setChatTarget(null)} onSearch={()=>setTab("people")}/> : tab === "games" ? <GameNight isAdmin={isAdmin} /> : tab === "people" ? (
         <>
           <div className="community-search-card">
             <span>⌕</span>
@@ -410,7 +421,7 @@ export default function Community() {
                 </article>
               );
             })}
-            {!loadingProfiles && !profiles.length && <div className="community-empty-card">Nessun profilo trovato.</div>}
+            {!loadingProfiles && !profiles.length && <div className="community-empty-card">{search.trim().length<2?"Cerca un compagno per nome o cognome.":"Nessun profilo trovato."}</div>}
           </div>
         </>
       ) : (
@@ -516,6 +527,7 @@ export default function Community() {
                 <p>{selectedProfile.bio_ballerino || (selectedProfile.is_teacher ? "Questo insegnante non ha ancora compilato il proprio curriculum ballerino." : "Questo allievo non ha ancora raccontato il suo percorso da ballerino.")}</p>
               </div>
               <div className="community-profile-modal-footer community-profile-modal-footer--social">
+                {!selectedProfile.is_me && student?.id!==selectedProfile.tesseramento_id && <button type="button" className="community-follow-btn" onClick={()=>openChat(selectedProfile.tesseramento_id)}>✉ Messaggio</button>}
                 {!(selectedProfile.is_me === true || student?.id === selectedProfile.tesseramento_id) && (
                   <button
                     type="button"

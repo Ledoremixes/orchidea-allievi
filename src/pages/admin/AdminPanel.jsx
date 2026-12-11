@@ -5,6 +5,7 @@ import { membershipCode, hasCustomMembershipNumber } from "../../lib/membership.
 import { getCourseVisual } from "../../lib/courseVisuals.js";
 import AttendanceAdmin from "./AttendanceAdmin.jsx";
 import AdminEngagement from "./AdminEngagement.jsx";
+import AdminSocial from "./AdminSocial.jsx";
 import AdminOnline from "./AdminOnline.jsx";
 import AdminAdvertisements from "./AdminAdvertisements.jsx";
 import AdminVideoAccess from "./AdminVideoAccess.jsx";
@@ -71,6 +72,7 @@ const adminSections = [
   { id: "advertisements", label: "Pubblicità", icon: "✦" },
   { id: "home_showcase", label: "Home app", icon: "✹" },
   { id: "community", label: "Community", icon: "♥" },
+  { id: "social", label: "Moderazione social", icon: "✉" },
 ];
 
 const STUDENT_PAGE_SIZE_OPTIONS = [10, 15, 25, 50];
@@ -4097,6 +4099,7 @@ export default function AdminPanel() {
       case "advertisements": return <AdminAdvertisements />;
       case "home_showcase": return renderHomeShowcase();
       case "community": return <AdminEngagement />;
+      case "social": return <AdminSocial />;
       default: return renderOverview();
     }
   }

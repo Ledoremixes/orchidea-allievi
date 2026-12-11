@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
+import "../styles/communitySocial.css";
 import NotificationCenter from "./NotificationCenter.jsx";
 import QuickQrModal from "./QuickQrModal.jsx";
 import ClubMode from "./ClubMode.jsx";
@@ -105,6 +106,7 @@ function NavIcon({ name }) {
           </g>
         </svg>
       );
+    case "menu": return <svg {...common}><path d="M4 6h16M4 12h16M4 18h16"/></svg>;
     case "community":
       return (
         <svg {...common}>
@@ -139,6 +141,8 @@ export default function AppShell() {
   const location = useLocation();
   const isAdminPath = location.pathname.startsWith("/admin");
   const isTeacherPath = location.pathname.startsWith("/insegnante");
+  const [moreOpen,setMoreOpen]=useState(false);
+  useEffect(()=>setMoreOpen(false),[location.pathname]);
   const [sessionUser, setSessionUser] = useState(null);
   const [student, setStudent] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -274,6 +278,8 @@ export default function AppShell() {
         ...(isAdmin ? [adminNavItem] : []),
       ];
 
+  const primaryItems = isAdmin ? navItems : [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),{to:"/community",label:"Community",icon:"community"},navItems.find(x=>x.to==="/eventi")].filter(Boolean);
+  const moreItems=navItems.filter(x=>!primaryItems.some(p=>p.to===x.to));
   async function handleLogout() {
     await setAppPresenceOffline().catch(() => {});
     await supabase.auth.signOut();
@@ -302,9 +308,7 @@ export default function AppShell() {
                   <span aria-hidden="true">♢</span>
                   {unreadNotifications > 0 && <b>{unreadNotifications > 9 ? "9+" : unreadNotifications}</b>}
                 </button>
-                <button type="button" className="orchidea-header-icon-btn" onClick={() => navigate("/community")} aria-label="Apri la Community Orchidea" title="Community">
-                  <NavIcon name="community" />
-                </button>
+                
                 {student && (
                   <button type="button" className={`orchidea-header-icon-btn orchidea-profile-header-btn${profilePhotoUrl ? " has-photo" : ""}`} onClick={() => navigate("/profilo")} aria-label="Apri il mio profilo" title="Profilo">
                     {profilePhotoUrl ? <img src={profilePhotoUrl} alt="" /> : <NavIcon name="profile" />}
@@ -353,8 +357,8 @@ export default function AppShell() {
         </>
       )}
 
-      <nav className="bottom-nav orchidea-bottom-nav" aria-label="Menu principale" style={{ "--nav-items": navItems.length }}>
-        {navItems.map((item) => (
+      <nav className="bottom-nav orchidea-bottom-nav" aria-label="Menu principale" style={{ "--nav-items": primaryItems.length+(isAdmin?0:1) }}>
+        {primaryItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -365,7 +369,9 @@ export default function AppShell() {
             <small>{item.label}</small>
           </NavLink>
         ))}
+        {!isAdmin&&<button type="button" className={"bottom-link os-nav-more "+(moreOpen||moreItems.some(x=>x.to===location.pathname)?"active":"")} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><NavIcon name="menu"/><small>Altro</small></button>}
       </nav>
+      {moreOpen&&<div className="os-more" role="dialog" aria-label="Altre sezioni"><button onClick={()=>setMoreOpen(false)}>Chiudi ×</button>{moreItems.map(item=><NavLink key={item.to} to={item.to} onClick={()=>setMoreOpen(false)}><NavIcon name={item.icon}/>{item.label}</NavLink>)}{student&&<NavLink to="/profilo"><NavIcon name="profile"/>Profilo</NavLink>}</div>}
     </div>
   );
 }

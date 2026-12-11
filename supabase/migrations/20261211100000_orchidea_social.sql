@@ -87,9 +87,9 @@ declare n uuid; begin
  return n;
 end $$;
 create or replace function public.orchidea_social_photo_access(p_name text,p_write boolean default false) returns boolean language sql stable security definer set search_path='' as $$
- select auth.uid() is not null and orchidea_social.actor() is not null and
- (split_part(p_name,'/',1)=auth.uid()::text or (not p_write and exists(select 1 from orchidea_social.posts p where p.photo=p_name and orchidea_social.visible_post(p.id))))
-$$;
+ select auth.uid() is not null and ((not p_write and public.is_admin()) or (orchidea_social.actor() is not null and
+ (split_part(p_name,'/',1)=auth.uid()::text or (not p_write and exists(select 1 from orchidea_social.posts p where p.photo=p_name and orchidea_social.visible_post(p.id))))))
+$;
 revoke all on function public.orchidea_social_photo_access(text,boolean) from public,anon;
 grant execute on function public.orchidea_social_photo_access(text,boolean) to authenticated;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -133,6 +133,13 @@ begin
     select m.id,m.body,m.created_at,m.hidden,m.sender,orchidea_social.person(m.sender) as person
     from orchidea_social.messages m where m.thread_id=target order by m.created_at desc,m.id desc limit 200
    ) z; return result;
+  elsif p_action='admin_report_detail' then
+   select case r.kind
+    when 'post' then (select jsonb_build_object('body',p.body,'photo',p.photo,'event_title',p.event_title) from orchidea_social.posts p where p.id=r.target)
+    when 'comment' then (select jsonb_build_object('body',c.body) from orchidea_social.comments c where c.id=r.target)
+    when 'message' then (select jsonb_build_object('body',m.body) from orchidea_social.messages m where m.id=r.target)
+   end into result from orchidea_social.reports r where r.id=target;
+   return coalesce(result,'{}'::jsonb);
   elsif p_action='admin_lock' then update orchidea_social.threads set locked=coalesce((p_data->>'locked')::boolean,true) where id=target;
   elsif p_action='admin_hide_message' then update orchidea_social.messages set hidden=true where id=target;
   elsif p_action='admin_hide_post' then update orchidea_social.posts set hidden=true where id=target;
@@ -154,6 +161,7 @@ begin
    (select count(*) from orchidea_social.votes v where v.post_id=p.id and not v.answer) as no,
    (select v.answer from orchidea_social.votes v where v.post_id=p.id and v.person=me) as my_vote
    from orchidea_social.posts p where not p.hidden and orchidea_social.is_public(p.author)
+   and (coalesce(p_data->>'filter','all')<>'invites' or p.event_key is not null)
    and (coalesce(p_data->>'filter','all')<>'following' or p.event_key is not null or p.author=me or exists(select 1 from public.student_profile_follows f where public.community_current_tesseramento_id(f.follower_tesseramento_id)=me and public.community_current_tesseramento_id(f.followed_tesseramento_id)=p.author))
    order by p.created_at desc,p.id desc limit 25 offset greatest(0,least(10000,coalesce((p_data->>'offset')::int,0)))
   ) z; return result;
@@ -176,7 +184,7 @@ begin
    if split_part(event_id,'-',1)='event' then
     select e.title,e.starts_at into event_title,event_date from public.events e where e.id=substring(event_id from 7)::uuid and e.is_published=true;
    elsif split_part(event_id,'-',1)='poster' then
-    select e.title,(e.event_date+time '22:00') at time zone 'Europe/Rome' into event_title,event_date from public.posters e where e.id=substring(event_id from 8)::uuid and e.is_published=true;
+    select e.title,(e.event_date+time '12:00') at time zone 'Europe/Rome' into event_title,event_date from public.posters e where e.id=substring(event_id from 8)::uuid and e.is_published=true;
    end if;
    if event_title is null or event_date is null or (event_date at time zone 'Europe/Rome')::date < (now() at time zone 'Europe/Rome')::date then raise exception 'Seleziona un evento Orchidea futuro o di oggi'; end if;
   end if;
