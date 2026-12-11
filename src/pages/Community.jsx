@@ -7,6 +7,7 @@ import AdminSocial from "./admin/AdminSocial.jsx";
 import { SocialFeed, SocialMessages } from "./CommunitySocial.jsx";
 import ProfilePosts from "../components/ProfilePosts.jsx";
 import SocialModal from "../components/SocialModal.jsx";
+import {cachedMedia,mediaUrl} from "../lib/socialMediaCache.js";
 import { useLocation } from "react-router-dom";
 
 function fullName(person = {}) {
@@ -72,7 +73,23 @@ export default function Community() {
   const adminOnly=isAdmin&&!student&&!teacher;
   useEffect(()=>{setTab(getTab())},[location.search]);
   function openChat(id){setChatTarget(id);setSelectedProfile(null);setTab("messages")}
-  async function findPerson(person){try{const {data,error}=await supabase.rpc("get_community_profiles",{p_search:person?.name||""});if(error)throw error;const match=(data||[]).find(p=>p.tesseramento_id===person?.id);if(!match){setSearch(person?.name||"");setTab("people");return}setSelectedProfile(match);if(match.foto_profilo_path){const url=await createProfilePhotoSignedUrl(match.foto_profilo_path);if(url)setProfilePhotos(x=>({...x,[match.tesseramento_id]:url}))}}catch(e){setError(e.message)}}
+  const profileRequest=useRef(0);
+  const [openingProfile,setOpeningProfile]=useState(null);
+  async function findPerson(person){
+    if(!person?.id)return;
+    const request=++profileRequest.current;setError("");setOpeningProfile(person);
+    try{
+      const {data,error}=await supabase.rpc("orchidea_community_profile",{p_person:person.id});
+      if(request!==profileRequest.current)return;
+      if(error)throw error;
+      if(!data)throw new Error("Questo profilo non è più disponibile.");
+      const photo=data.foto_profilo_path;
+      const cached=photo&&cachedMedia("profile-photos",photo);
+      if(cached)setProfilePhotos(x=>({...x,[data.tesseramento_id]:cached.url}));
+      setSelectedProfile(data);setOpeningProfile(null);
+      if(photo&&!cached){const url=await mediaUrl("profile-photos",photo);if(url&&request===profileRequest.current)setProfilePhotos(x=>({...x,[data.tesseramento_id]:url}))}
+    }catch(e){if(request===profileRequest.current){setOpeningProfile(null);setError(e.message)}}
+  }
   const [search, setSearch] = useState("");
   const [profiles, setProfiles] = useState([]);
   const [profilePhotos, setProfilePhotos] = useState({});
@@ -479,6 +496,7 @@ export default function Community() {
         </div>
       )}
 
+      {openingProfile&&!selectedProfile&&<SocialModal label="Profilo" onClose={()=>{profileRequest.current++;setOpeningProfile(null)}}><div className="os-sheet os-card os-stack"><div className="os-row os-between"><h3>{openingProfile.name}</h3><button type="button" onClick={()=>{profileRequest.current++;setOpeningProfile(null)}} aria-label="Chiudi">×</button></div><div className="os-photo-placeholder os-profile-loading" aria-busy="true"/></div></SocialModal>}
       {selectedProfile && (
         <SocialModal label={`Profilo di ${fullName(selectedProfile)}`} onClose={()=>setSelectedProfile(null)}><div className="os-sheet os-card os-public-profile"><div className="os-row os-between os-profile-modal-head"><h3>Profilo</h3><button type="button" onClick={()=>setSelectedProfile(null)} aria-label="Chiudi profilo">×</button></div><div className="os-profile-modal-scroll"><div className="os-public-profile-top"><div className="os-public-avatar">
               {profilePhotos[selectedProfile.tesseramento_id]

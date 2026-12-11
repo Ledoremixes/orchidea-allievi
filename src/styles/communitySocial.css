@@ -155,3 +155,11 @@ body>.os-portal-host.os-feed .os-sheet .os-vote-summary>button.os-link,:is(.orch
 .os-own-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.os-own-actions>*{display:flex;justify-content:center;align-items:center;text-align:center;padding:11px 6px;min-height:44px;font-size:.86rem}
 .os-documents-heading h1{color:#fff8fb;font-size:clamp(1.65rem,6vw,2.4rem);margin:7px 0}.os-documents-heading p{color:#c2b5c8;margin:0;font-size:.9rem}
 @media(max-width:500px){.os-public-avatar{width:70px;height:70px;flex-basis:70px}.os-own-profile{padding:13px;gap:12px}.os-own-profile .student-profile-photo-shell.os-own-avatar{width:70px;height:70px;flex-basis:70px}}
+
+/* Reuse the same image resource in the grid, feed and detail view. */
+:is(.orchidea-native-shell .os-feed,.orchidea-native-shell.os-feed) .os-author-avatar{display:grid;place-items:center;background:transparent;border:0;padding:0;min-height:0;width:42px;height:42px;flex:0 0 42px;border-radius:50%;box-shadow:none}
+.os-author-avatar .os-avatar{width:42px;height:42px}
+.os-photo-placeholder{display:grid;place-items:center;min-height:80px;background:#1a1025;color:#c2b5c8;width:100%;font-size:.8rem}
+.os-profile-loading{height:95px;min-height:0;border-radius:12px}
+.os-photo{height:auto}
+.os-portal-host .os-sheet-overlay:has(.os-post-detail),.os-portal-host .os-sheet-overlay:has(.os-public-profile){backdrop-filter:none!important;background:rgba(4,2,8,.90)}
