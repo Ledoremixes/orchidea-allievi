@@ -334,27 +334,21 @@ export default function Community() {
 
   return (
     <section className="page-section orchidea-page community-page-v1">
-      <div className="community-hero">
-        <div>
-          <span className="eyebrow">Orchidea Community</span>
-          <h1>Balliamo insieme</h1>
-          <p>Scopri i tuoi compagni, racconta il tuo percorso e segui le classifiche della scuola.</p>
+      <header className="os-community-header">
+        <button type="button" className="os-wordmark" onClick={()=>setTab("feed")}>Orchidea <span>community</span></button>
+        <div className="os-head-actions">
+          <button type="button" aria-label="Cerca persone" className={tab==="people"?"active":""} onClick={()=>setTab("people")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+          {!adminOnly&&<button type="button" aria-label="Messaggi" className={tab==="messages"?"active":""} onClick={()=>setTab("messages")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="m3 4 18 2-7 15-3-7-8-4 18-4"/></svg></button>}
         </div>
-        <div className="community-hero-mark">♥</div>
-      </div>
-
-      <div className="community-tabs os-social-tabs" role="tablist">
-        <button type="button" className={tab === "feed" ? "active" : ""} onClick={() => {setError("");setTab("feed")}}>{adminOnly?"Moderazione social":"Bacheca"}</button>
-        {!adminOnly&&<button type="button" className={tab === "messages" ? "active" : ""} onClick={() => {setError("");setTab("messages")}}>Messaggi</button>}
-        <button type="button" className={tab === "people" ? "active" : ""} onClick={() => { setError(""); setTab("people"); }}>Cerca persone</button>
-        <button type="button" className={tab === "rankings" ? "active" : ""} onClick={() => { setError(""); setTab("rankings"); }}>Classifiche</button>
-        <button type="button" className={tab === "games" ? "active" : ""} onClick={() => { setError(""); setMessage(""); setTab("games"); }}>Game Night</button>
+      </header>
+      <div className="os-compact-tabs" role="tablist">
+        {[[ "feed",adminOnly?"Moderazione":"Bacheca"],["rankings","Classifiche"],["games","Game Night"]].map(([key,label])=><button type="button" role="tab" aria-selected={tab===key} className={tab===key?"active":""} key={key} onClick={()=>{setError("");setMessage("");setTab(key)}}>{label}</button>)}
       </div>
 
       {error && !(tab === "people" && profiles.length > 0 && /timeout/i.test(error)) && <div className="alert error">{error}</div>}
       {message && <div className="alert success">{message}</div>}
 
-      {adminOnly && (tab === "feed" || tab === "messages") ? <AdminSocial/> : tab === "feed" ? <SocialFeed onSearch={()=>setTab("people")} onMessages={()=>setTab("messages")} onPerson={findPerson}/> : tab === "messages" ? <SocialMessages target={chatTarget} onClearTarget={()=>setChatTarget(null)} onSearch={()=>setTab("people")}/> : tab === "games" ? <GameNight isAdmin={isAdmin} /> : tab === "people" ? (
+      {adminOnly && (tab === "feed" || tab === "messages") ? <AdminSocial/> : tab === "feed" ? <SocialFeed onSearch={()=>setTab("people")} onMessages={()=>setTab("messages")} onPerson={findPerson} onChat={openChat}/> : tab === "messages" ? <SocialMessages target={chatTarget} onClearTarget={()=>setChatTarget(null)} onSearch={()=>setTab("people")}/> : tab === "games" ? <GameNight isAdmin={isAdmin} /> : tab === "people" ? (
         <>
           <div className="community-search-card">
             <span>⌕</span>
