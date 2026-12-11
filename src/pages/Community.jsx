@@ -45,6 +45,10 @@ function medalLabel(position) {
   return `${position}°`;
 }
 
+const IMPROVEMENT_CRITERIA=[["tempo","Tempo"],["tecnica","Tecnica"],["figura_completa","Figura completa"],["feeling","Feeling"]];
+function ImprovementChoices({value=[],onChange}){
+ return <div className="ranking-feedback-choices" role="group" aria-label="Aspetti da migliorare">{IMPROVEMENT_CRITERIA.map(([key,label])=><button type="button" key={key} aria-pressed={value.includes(key)} className={value.includes(key)?"selected":""} onClick={()=>onChange(value.includes(key)?value.filter(x=>x!==key):[...value,key])}><span aria-hidden="true">{value.includes(key)?"✓":"+"}</span>{label}</button>)}</div>
+}
 function RatingButtons({ value, onChange, label }) {
   return (
     <div className="teacher-rating-criterion">
@@ -105,6 +109,9 @@ export default function Community() {
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(false);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
   const [voteBusyId, setVoteBusyId] = useState("");
+  const [feedbackBusyId,setFeedbackBusyId]=useState("");
+  const [myFeedback,setMyFeedback]=useState([]);
+  useEffect(()=>{setMyFeedback([]);if(tab!=="rankings"||!selectedRankingId||!student?.id)return;let active=true;supabase.rpc("orchidea_my_ranking_feedback",{p_ranking_id:selectedRankingId}).then(({data,error})=>{if(active&&!error)setMyFeedback(data||[])});return()=>{active=false}},[tab,selectedRankingId,student?.id]);
   const [followBusyId, setFollowBusyId] = useState("");
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [connections, setConnections] = useState({ open: false, kind: "followers", title: "", profileId: "", rows: [], loading: false, error: "" });
@@ -278,9 +285,9 @@ export default function Community() {
     if (!selectedRanking?.can_teacher_vote) return;
     setLoadingCandidates(true);
     setError("");
-    const { data, error: queryError } = await supabase.rpc("get_teacher_ranking_candidates", { p_ranking_id: selectedRanking.id });
-    if (queryError) {
-      setError(queryError.message);
+    const [{data,error:queryError},{data:feedback,error:feedbackError}]=await Promise.all([supabase.rpc("get_teacher_ranking_candidates",{p_ranking_id:selectedRanking.id}),supabase.rpc("orchidea_teacher_feedback",{p_ranking_id:selectedRanking.id})]);
+    if (queryError || feedbackError) {
+      setError((queryError||feedbackError).message);
       setTeacherCandidates([]);
     } else {
       setTeacherCandidates((data || []).map((row) => ({
@@ -289,6 +296,7 @@ export default function Community() {
         tecnica: row.tecnica || 3,
         figura_completa: row.figura_completa || 3,
         feeling: row.feeling || 3,
+        improvement: feedback?.[row.tesseramento_id] || [],
       })));
       setTab("rankings");
     }
@@ -328,6 +336,14 @@ export default function Community() {
     setLeaderboard(rows || []);
   }
 
+  async function saveFeedback(candidate){
+    setFeedbackBusyId(candidate.tesseramento_id);setError("");setMessage("");
+    try{
+      const {data,error}=await supabase.rpc("orchidea_save_teacher_feedback",{p_ranking_id:selectedRanking.id,p_tesseramento_id:candidate.tesseramento_id,p_criteria:candidate.improvement||[]});
+      if(error||data?.ok===false)throw Error(error?.message||"Salvataggio non riuscito.");
+      setMessage(candidate.improvement?.length? "Suggerimenti per "+fullName(candidate)+" salvati.":"Suggerimenti rimossi.");
+    }catch(e){setError(e.message)}finally{setFeedbackBusyId("")}
+  }
   const filteredCandidates = useMemo(() => {
     const term = teacherSearch.trim().toLowerCase();
     if (!term) return teacherCandidates;
@@ -450,7 +466,7 @@ export default function Community() {
 
               {selectedRanking.can_teacher_vote && (
                 <div className="teacher-vote-cta">
-                  <div><strong>Valutazione insegnante</strong><span>I tuoi voti sono privati. Tempo, tecnica, figura completa e feeling da 1 a 5.</span></div>
+                  <div><strong>Valutazione insegnante</strong><span>I voti restano privati. Puoi anche inviare suggerimenti senza assegnare voti.</span></div>
                   <button type="button" onClick={openTeacherVoting} disabled={loadingCandidates || selectedRanking.status !== "active"}>{loadingCandidates ? "Carico…" : teacherCandidates.length ? "Aggiorna voti" : "Valuta allievi"}</button>
                 </div>
               )}
@@ -475,12 +491,14 @@ export default function Community() {
                           <RatingButtons label="Feeling" value={candidate.feeling} onChange={(value) => changeCandidate(candidate.tesseramento_id, "feeling", value)} />
                         </div>
                         <button type="button" className="primary-btn slim" onClick={() => saveTeacherVote(candidate)} disabled={voteBusyId === candidate.tesseramento_id}>{voteBusyId === candidate.tesseramento_id ? "Salvataggio…" : "Salva valutazione"}</button>
+                        <section className="ranking-feedback-card"><div><strong>Da migliorare</strong><small>Seleziona gli aspetti su cui lavorare. Non modifica il punteggio.</small></div><ImprovementChoices value={candidate.improvement} onChange={value=>changeCandidate(candidate.tesseramento_id,"improvement",value)}/><button type="button" className="ghost-btn slim" disabled={Boolean(feedbackBusyId)} onClick={()=>saveFeedback(candidate)}>{feedbackBusyId===candidate.tesseramento_id?"Salvataggio…":"Salva suggerimenti"}</button></section>
                       </article>
                     ))}
                   </div>
                 </div>
               )}
 
+              {myFeedback.length>0&&<section className="ranking-feedback-card ranking-feedback-personal"><span className="eyebrow">SOLO PER TE</span><h3>Su cosa migliorare</h3><p>I suggerimenti dei tuoi insegnanti per continuare a crescere.</p>{myFeedback.map(row=><div key={row.teacher_account_id} className="ranking-feedback-received"><strong>{row.teacher_name||"Insegnante Orchidea"}</strong><div className="ranking-feedback-choices">{IMPROVEMENT_CRITERIA.filter(([key])=>row.criteria.includes(key)).map(([key,label])=><span className="ranking-feedback-tag" key={key}>{label}</span>)}</div></div>)}</section>}
               <div className="ranking-leaderboard">
                 {loadingLeaderboard ? <div className="community-empty-card">Aggiorno la classifica…</div> : leaderboard.map((row) => (
                   <article className={`ranking-row rank-${row.position}`} key={row.tesseramento_id}>

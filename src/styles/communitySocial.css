@@ -196,3 +196,12 @@ body>.os-portal-host.os-feed .os-full-messages{flex:1 1 0;min-height:0!important
 .os-chat-status{padding:6px 14px;font-size:.85rem;flex-shrink:0}.os-chat-admin-tools{padding:8px 14px;border-bottom:1px solid #55334f}
 .os-admin-chat .os-bubble>button{margin-top:7px;font-size:.75rem}
 .os-full-chat>.os-card{max-height:35dvh;overflow:auto;flex-shrink:0}
+
+.ranking-feedback-card{display:grid;gap:12px;padding:14px;border:1px solid #633653;border-radius:16px;background:linear-gradient(145deg,#24152f,#170d20);color:#fff8fb;min-width:0}
+.ranking-feedback-card strong,.ranking-feedback-card h3{color:#f3cf6b;margin:0;font-size:1rem}
+.ranking-feedback-card small,.ranking-feedback-card p{display:block;color:#c2b5c8;font-size:.82rem;margin:5px 0 0;line-height:1.45}
+.ranking-feedback-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ranking-feedback-choices button,.ranking-feedback-tag{display:flex;align-items:center;gap:7px;min-width:0;padding:10px 8px;min-height:42px;border:1px solid #654362;border-radius:10px;background:#1a1025;color:#f8eaf7;font-size:.83rem;font-weight:650;text-align:left;overflow-wrap:anywhere}
+.ranking-feedback-choices button.selected,.ranking-feedback-tag{background:#522044;border-color:#e659c7;color:#fff}
+.ranking-feedback-choices button span{color:#f3cf6b;flex-shrink:0}.ranking-feedback-card>.ghost-btn{width:100%;min-height:42px}
+.ranking-feedback-personal{margin:12px 0 16px}.ranking-feedback-received{display:grid;gap:8px;padding-top:10px;border-top:1px solid #53344f}
