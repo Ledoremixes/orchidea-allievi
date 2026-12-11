@@ -278,7 +278,7 @@ export default function AppShell() {
         ...(isAdmin ? [adminNavItem] : []),
       ];
 
-  const primaryItems = isAdmin ? navItems : [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),{to:"/community",label:"Community",icon:"community"},navItems.find(x=>x.to==="/eventi")].filter(Boolean);
+  const primaryItems = [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),{to:"/community",label:"Community",icon:"community"},navItems.find(x=>x.to==="/eventi"),...(isAdmin?[adminNavItem]:[])].filter(Boolean);
   const moreItems=navItems.filter(x=>!primaryItems.some(p=>p.to===x.to));
   async function handleLogout() {
     await setAppPresenceOffline().catch(() => {});
@@ -331,7 +331,7 @@ export default function AppShell() {
             <p>{studentError}</p>
             <p>Controlla di aver eseguito lo script SQL <strong>supabase/step-1-database.sql</strong>.</p>
           </div>
-        ) : !student && !teacher && !isAdminPath ? (
+        ) : !student && !teacher && !isAdminPath && !(isAdmin && location.pathname.startsWith("/community")) ? (
           <div className="content-card warning-card">
             <h2>Account non collegato</h2>
             <p>
@@ -357,7 +357,7 @@ export default function AppShell() {
         </>
       )}
 
-      <nav className="bottom-nav orchidea-bottom-nav" aria-label="Menu principale" style={{ "--nav-items": primaryItems.length+(isAdmin?0:1) }}>
+      <nav className="bottom-nav orchidea-bottom-nav" aria-label="Menu principale" style={{ "--nav-items": primaryItems.length+1 }}>
         {primaryItems.map((item) => (
           <NavLink
             key={item.to}
@@ -369,7 +369,7 @@ export default function AppShell() {
             <small>{item.label}</small>
           </NavLink>
         ))}
-        {!isAdmin&&<button type="button" className={"bottom-link os-nav-more "+(moreOpen||moreItems.some(x=>x.to===location.pathname)?"active":"")} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><NavIcon name="menu"/><small>Altro</small></button>}
+        {<button type="button" className={"bottom-link os-nav-more "+(moreOpen||moreItems.some(x=>x.to===location.pathname)?"active":"")} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><NavIcon name="menu"/><small>Altro</small></button>}
       </nav>
       {moreOpen&&<div className="os-more" role="dialog" aria-label="Altre sezioni"><button onClick={()=>setMoreOpen(false)}>Chiudi ×</button>{moreItems.map(item=><NavLink key={item.to} to={item.to} onClick={()=>setMoreOpen(false)}><NavIcon name={item.icon}/>{item.label}</NavLink>)}{student&&<NavLink to="/profilo"><NavIcon name="profile"/>Profilo</NavLink>}</div>}
     </div>
