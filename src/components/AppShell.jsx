@@ -15,7 +15,7 @@ import { heartbeatAppPresence, setAppPresenceOffline } from "../lib/appPresence.
 const studentNavItems = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/tessera", label: "Tessera", icon: "card" },
-  { to: "/presenze", label: "Presenze", icon: "events" },
+  { to: "/presenze", label: "Presenze", icon: "attendance" },
   { to: "/corsi", label: "Corsi", icon: "courses" },
   { to: "/pagamenti", label: "Quote", icon: "euro" },
   { to: "/video", label: "Video", icon: "play" },
@@ -82,6 +82,8 @@ function NavIcon({ name }) {
           <path d="m10 8.7 5.2 3.3-5.2 3.3V8.7Z" />
         </svg>
       );
+    case "bell": return <svg {...common} width="22" height="22"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>;
+    case "attendance": return <svg {...common}><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.5 13 2.5 2.5 4.5-5"/></svg>;
     case "events":
       return (
         <svg {...common}>
@@ -283,8 +285,10 @@ export default function AppShell() {
         ...(isAdmin ? [adminNavItem] : []),
       ];
 
-  const primaryItems = [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),{to:"/community",label:"Community",icon:"community"},navItems.find(x=>x.to==="/eventi"),...(isAdmin?[adminNavItem]:[])].filter(Boolean);
-  const moreItems=[...navItems.filter(x=>!primaryItems.some(p=>p.to===x.to)),...(student?[{to:"/profilo",label:"Profilo",icon:"profile"},{to:"/dati-documenti",label:"Dati e documenti",icon:"documents"}]:[])];
+  const communityItem={to:"/community",label:"Community",icon:"community"};
+  const attendanceItem=studentNavItems.find(x=>x.to==="/presenze");
+  const primaryItems = [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),student?attendanceItem:communityItem,navItems.find(x=>x.to==="/eventi"),...(isAdmin?[adminNavItem]:[])].filter(Boolean);
+  const moreItems=[...(student?[communityItem]:[]),...navItems.filter(x=>!primaryItems.some(p=>p.to===x.to)),...(student?[{to:"/profilo",label:"Profilo",icon:"profile"},{to:"/dati-documenti",label:"Dati e documenti",icon:"documents"}]:[])];
   async function handleLogout() {
     await setAppPresenceOffline().catch(() => {});
     await supabase.auth.signOut();
@@ -310,7 +314,7 @@ export default function AppShell() {
                   <span aria-hidden="true">▦</span>
                 </button>}
                 <button type="button" className="orchidea-header-icon-btn has-badge" onClick={() => setNotificationsOpen(true)} aria-label={`Notifiche${unreadNotifications ? `, ${unreadNotifications} non lette` : ""}`} title="Notifiche">
-                  <span aria-hidden="true">♢</span>
+                  <NavIcon name="bell"/>
                   {unreadNotifications > 0 && <b>{unreadNotifications > 9 ? "9+" : unreadNotifications}</b>}
                 </button>
                 
@@ -376,9 +380,9 @@ export default function AppShell() {
             <small>{item.label}</small>
           </NavLink>
         ))}
-        {<button type="button" className={"bottom-link os-nav-more "+(moreOpen||moreItems.some(x=>x.to===location.pathname)?"active":"")} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><NavIcon name="menu"/><small>Altro</small></button>}
+        {<button type="button" className={"bottom-link os-nav-more "+(moreOpen||moreItems.some(x=>x.to===location.pathname)?"active":"")} aria-expanded={moreOpen} aria-label={student&&unreadDirect?`Altro, ${unreadDirect} messaggi non letti`:"Altro"} onClick={()=>setMoreOpen(!moreOpen)}>{student?<div className="os-nav-icon-wrap"><NavIcon name="menu"/><DirectBadge count={unreadDirect} small/></div>:<NavIcon name="menu"/>}<small>Altro</small></button>}
       </nav>
-      {moreOpen&&<><button type="button" className="os-more-backdrop" onClick={()=>setMoreOpen(false)} aria-label="Chiudi menu Altro"/><div className="os-more" role="dialog" aria-modal="true" aria-label="Altre sezioni"><div className="os-more-head"><strong>Il tuo mondo Orchidea</strong><button type="button" onClick={()=>setMoreOpen(false)} aria-label="Chiudi menu">×</button></div>{moreItems.map(item=><NavLink key={item.to} to={item.to} onClick={()=>setMoreOpen(false)}><NavIcon name={item.icon}/>{item.label}</NavLink>)}</div></>}
+      {moreOpen&&<><button type="button" className="os-more-backdrop" onClick={()=>setMoreOpen(false)} aria-label="Chiudi menu Altro"/><div className="os-more" role="dialog" aria-modal="true" aria-label="Altre sezioni"><div className="os-more-head"><strong>Il tuo mondo Orchidea</strong><button type="button" onClick={()=>setMoreOpen(false)} aria-label="Chiudi menu">×</button></div>{moreItems.map(item=><NavLink key={item.to} to={item.to} onClick={()=>setMoreOpen(false)} aria-label={item.icon==="community"&&unreadDirect?`Community, ${unreadDirect} messaggi non letti`:item.label}><NavIcon name={item.icon}/>{item.label}{item.icon==="community"&&unreadDirect>0&&<span style={{marginLeft:"auto",background:"#d92485",color:"#fff",borderRadius:20,minWidth:22,padding:"3px 6px",textAlign:"center",fontSize:12}} aria-hidden="true">{unreadDirect>9?"9+":unreadDirect}</span>}</NavLink>)}</div></>}
     </div>
   );
 }
