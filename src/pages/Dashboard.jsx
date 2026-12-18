@@ -7,6 +7,7 @@ import { useStudentLiveRefresh } from "../lib/useStudentLiveRefresh.js";
 import { buildStudentPaymentView } from "../lib/payments.js";
 import { genderedText } from "../lib/studentGender.js";
 import { formatEventDate, formatEventTime, loadUpcomingEvents } from "../lib/events.js";
+import HomeMusic from "../components/HomeMusic.jsx";
 
 const DAY_ORDER = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
 
@@ -170,6 +171,8 @@ export default function Dashboard() {
         </div>
         <Link to="/pagamenti" className="home-payments-cta"><span>▣</span><strong>Vedi mesi, importi e pagamenti effettuati</strong><em>›</em></Link>
       </section>
+
+      <HomeMusic />
 
       <section className="neo-panel home-payments-panel home-attendance-panel">
         <div className="neo-panel-title"><span>✓</span><h3>Le tue presenze</h3></div>

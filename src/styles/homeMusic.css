@@ -1,0 +1,159 @@
+.orchidea-home-page .orchidea-music-panel {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  padding: clamp(16px, 3.2vw, 24px);
+  border: 1px solid rgba(100, 242, 154, .34);
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 100% 0%, #216f45 0%, transparent 58%),
+    linear-gradient(140deg, #173e29 0%, #10291e 55%, #0c2118 100%);
+  box-shadow: 0 12px 30px rgba(10, 58, 34, .18);
+  color: #fff;
+  text-align: left;
+}
+
+.orchidea-music-panel .orchidea-music-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.orchidea-music-panel .orchidea-music-heading h3 {
+  color: #fff;
+  font-size: clamp(20px, 4vw, 25px);
+  line-height: 1.18;
+  font-weight: 850;
+  letter-spacing: -.5px;
+  margin: 0 0 6px;
+}
+.orchidea-music-panel .orchidea-music-heading p,
+.orchidea-music-panel .orchidea-music-hint {
+  color: #d3ecde;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+}
+.orchidea-music-panel .orchidea-music-brand {
+  color: #91ffb8;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.orchidea-music-panel .orchidea-music-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.orchidea-music-panel .orchidea-music-link {
+  min-width: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px;
+  background: rgba(3, 21, 13, .52);
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 17px;
+  color: #fff;
+  text-decoration: none;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.orchidea-music-panel .orchidea-music-link:focus-visible {
+  outline: 3px solid #91ffb8;
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .orchidea-music-panel .orchidea-music-link:hover {
+    background: #194d32;
+    border-color: #7ee8a6;
+    transform: translateY(-2px);
+  }
+}
+.orchidea-music-panel .orchidea-music-link:active { transform: scale(.98); }
+.orchidea-music-panel .orchidea-music-cover {
+  width: 58px;
+  aspect-ratio: 1 / 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #299a5b, #104225);
+  box-shadow: 0 5px 12px rgba(0,0,0,.2);
+  display: grid;
+  place-items: center;
+}
+.orchidea-music-panel .orchidea-music-cover > span {
+  color: #b6ffd2;
+  font-size: 30px;
+}
+.orchidea-music-panel .orchidea-music-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.orchidea-music-panel .orchidea-music-cover img[hidden] { display: none; }
+.orchidea-music-panel .orchidea-music-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.orchidea-music-panel .orchidea-music-copy strong {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.orchidea-music-panel .orchidea-music-copy > span {
+  color: #c9e8d5;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.orchidea-music-panel .orchidea-music-play {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding-left: 2px;
+  border-radius: 50%;
+  color: #092317;
+  background: #65ed99;
+  font-size: 12px;
+  line-height: 1;
+}
+@media (max-width: 640px) {
+  .orchidea-music-panel .orchidea-music-link {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    grid-template-areas: "cover cover" "copy play";
+    gap: 10px 6px;
+    padding: 10px;
+  }
+  .orchidea-music-panel .orchidea-music-cover {
+    grid-area: cover;
+    width: 100%;
+    max-width: 120px;
+    justify-self: center;
+  }
+  .orchidea-music-panel .orchidea-music-copy { grid-area: copy; }
+  .orchidea-music-panel .orchidea-music-play { grid-area: play; }
+  .orchidea-music-panel .orchidea-music-copy strong { font-size: 16px; }
+}
+@media (max-width: 350px) {
+  .orchidea-music-panel .orchidea-music-link {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "cover" "copy" "play";
+  }
+  .orchidea-music-panel .orchidea-music-play { justify-self: end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orchidea-music-panel .orchidea-music-link { transition: none; }
+  .orchidea-music-panel .orchidea-music-link:hover,
+  .orchidea-music-panel .orchidea-music-link:active { transform: none; }
+}
