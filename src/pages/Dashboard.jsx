@@ -163,6 +163,8 @@ export default function Dashboard() {
         <Link to="/eventi" className="home-action-card"><span className="home-action-icon">✦</span><strong>Eventi e<br />serate</strong><em>›</em></Link>
       </div>
 
+      <HomeMusic />
+
       <section className="neo-panel home-payment-summary-panel">
         <div className="neo-panel-title with-link"><div><span>€</span><h3>Situazione pagamenti</h3></div><Link to="/pagamenti">Apri storico</Link></div>
         <div className={`payment-status-ribbon ${paymentView.currentMonthOpenPayments.length ? "is-warning" : "is-ok"}`}>
@@ -171,8 +173,6 @@ export default function Dashboard() {
         </div>
         <Link to="/pagamenti" className="home-payments-cta"><span>▣</span><strong>Vedi mesi, importi e pagamenti effettuati</strong><em>›</em></Link>
       </section>
-
-      <HomeMusic />
 
       <section className="neo-panel home-payments-panel home-attendance-panel">
         <div className="neo-panel-title"><span>✓</span><h3>Le tue presenze</h3></div>

@@ -19,7 +19,7 @@ export default function HomeMusic() {
       <div className="orchidea-music-heading">
         <div>
           <h3 id="orchidea-music-title">Le nostre playlist</h3>
-          <p>Balla anche fuori dal corso con la musica selezionata da Manuel.</p>
+          <p>Balla anche fuori dal corso con la musica selezionata da Manuel e Laura.</p>
         </div>
         <span className="orchidea-music-brand">Spotify</span>
       </div>
