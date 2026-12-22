@@ -17,6 +17,7 @@ const firstAccessInitial = {
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const returnTo = location.state?.from?.pathname === "/game-night" || (location.state?.from?.pathname === "/community" && new URLSearchParams(location.state?.from?.search || "").get("tab") === "games") ? "/game-night" : location.state?.from?.pathname || "/";
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,9 +31,9 @@ export default function Login() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate("/", { replace: true });
+      if (data.session) navigate(returnTo, { replace: true });
     });
-  }, [navigate]);
+  }, [navigate, returnTo]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -75,8 +76,7 @@ export default function Login() {
         setError(loginErrorMessage(loginError));
         return;
       }
-      const from = location.state?.from?.pathname || "/";
-      navigate(from, { replace: true });
+      navigate(returnTo, { replace: true });
     } catch {
       setError(loginErrorMessage());
     } finally {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 import "../styles/communitySocial.css";
 import NotificationCenter from "./NotificationCenter.jsx";
@@ -11,6 +11,7 @@ import InstallAppBanner from "./InstallAppBanner.jsx";
 import StartupAdvertisement from "./StartupAdvertisement.jsx";
 import { createProfilePhotoSignedUrl } from "../lib/profilePhoto.js";
 import { heartbeatAppPresence, setAppPresenceOffline } from "../lib/appPresence.js";
+import { jitter, retryDelay, timedQuery } from "../lib/resilience.js";
 
 const studentNavItems = [
   { to: "/", label: "Home", icon: "home", end: true },
@@ -144,6 +145,8 @@ function NavIcon({ name }) {
 export default function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { session } = useOutletContext() || {};
+  const authUserId = session?.user?.id;
   const isAdminPath = location.pathname.startsWith("/admin");
   const isTeacherPath = location.pathname.startsWith("/insegnante");
   const [moreOpen,setMoreOpen]=useState(false);
@@ -155,86 +158,73 @@ export default function AppShell() {
   const [teacher, setTeacher] = useState(null);
   const [loading, setLoading] = useState(true);
   const [studentError, setStudentError] = useState("");
+  const [contextAttempt, setContextAttempt] = useState(0);
+  const [contextOwner, setContextOwner] = useState(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickQrOpen, setQuickQrOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const unreadDirect=useDirectUnread(sessionUser?.id,Boolean(student||teacher));
+  const unreadDirect=useDirectUnread(sessionUser?.id,Boolean(student||teacher)&&!loading&&contextOwner===authUserId);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
   const presencePathRef = useRef(location.pathname);
 
   useEffect(() => {
-    let mounted = true;
-
+    if (!authUserId) return;
+    let mounted = true, timer, failures = 0;
+    setLoading(true);
+    setStudentError("");
+    setStudent(null);
+    setTeacher(null);
+    setIsAdmin(false);
+    setSessionUser(session.user);
     async function loadContext() {
-      setLoading(true);
-      setStudentError("");
-
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData.session?.user || null;
-
-      const [studentResult, adminResult, teacherResult] = await Promise.all([
-        supabase.rpc("get_my_tesseramento").maybeSingle(),
-        supabase.rpc("is_admin"),
-        supabase.rpc("get_my_teacher_account").maybeSingle(),
-      ]);
-
-      if (!mounted) return;
-
-      setSessionUser(user);
-      // Un tesseramento da solo non concede l'accesso all'app corsisti:
-      // il flag is_corsista è deciso dall'amministrazione nel database.
-      // Admin e insegnanti abilitati conservano i propri percorsi riservati.
-      setIsAdmin(!adminResult.error && adminResult.data === true);
-      setTeacher(teacherResult.error ? null : (teacherResult.data || null));
-
-      if (studentResult.error) {
-        setStudentError(studentResult.error.message);
-        setStudent(null);
-      } else {
-        const registeredStudent = studentResult.data || null;
-        setStudent(registeredStudent?.is_corsista === true ? registeredStudent : null);
+      try {
+        const { data, error } = await timedQuery(supabase.rpc("orchidea_app_context"), 12000);
+        if (!mounted) return;
+        if (error || !data) throw error || Error("Risposta non disponibile");
+        setStudent(data.student?.is_corsista === true ? data.student : null);
+        setTeacher(data.teacher || null);
+        setIsAdmin(data.admin === true);
+        setContextOwner(authUserId);
+        setStudentError("");
+        setLoading(false);
+      } catch (error) {
+        if (!mounted) return;
+        setStudentError("Connessione temporaneamente instabile");
+        setLoading(false);
+        timer = setTimeout(loadContext, retryDelay(++failures));
       }
-
-      setLoading(false);
     }
+    timer = setTimeout(loadContext, jitter(0, 900));
+    return () => { mounted = false; clearTimeout(timer); };
+  }, [authUserId, contextAttempt]);
 
-    loadContext();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  useEffect(() => { presencePathRef.current = location.pathname; }, [location.pathname]);
 
   useEffect(() => {
-    presencePathRef.current = location.pathname;
-    if (!sessionUser?.id) return;
-    heartbeatAppPresence(location.pathname, document.visibilityState === "visible").catch(() => {});
-  }, [location.pathname, sessionUser?.id]);
-
-  useEffect(() => {
-    if (!sessionUser?.id) return undefined;
-    let alive = true;
-
-    const sendHeartbeat = () => {
-      if (!alive) return;
-      heartbeatAppPresence(presencePathRef.current, document.visibilityState === "visible").catch(() => {});
-    };
-
-    const onVisibilityChange = () => sendHeartbeat();
-    const onFocus = () => sendHeartbeat();
-
-    sendHeartbeat();
-    const timer = window.setInterval(sendHeartbeat, 25000);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("focus", onFocus);
-
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [sessionUser?.id]);
+    if (!sessionUser?.id || loading || studentError || contextOwner!==authUserId || (!student && !teacher && !isAdmin)) return;
+    let alive = true, timer, running = false, last = 0, failures = 0;
+    function schedule(delay) {
+      clearTimeout(timer);
+      if (alive && document.visibilityState === "visible") timer = setTimeout(send, delay);
+    }
+    async function send() {
+      if (!alive || document.visibilityState !== "visible") return;
+      if (running) { schedule(5000); return; }
+      running = true;
+      try {
+        await heartbeatAppPresence(presencePathRef.current, true);
+        last = Date.now(); failures = 0;
+      } catch { failures++; }
+      finally { running = false; schedule(failures ? retryDelay(failures, 10000) : jitter(60000, 12000)); }
+    }
+    function onVisible() {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible") schedule(Math.max(1000, 60000 - (Date.now() - last)) + Math.random()*3000);
+    }
+    schedule(jitter(8000, 14000));
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { alive = false; clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [sessionUser?.id, loading, studentError, contextOwner, authUserId, student?.id, teacher?.account_id, isAdmin]);
 
   useEffect(() => {
     let active = true;
@@ -288,7 +278,7 @@ export default function AppShell() {
   const communityItem={to:"/community",label:"Community",icon:"community"};
   const attendanceItem=studentNavItems.find(x=>x.to==="/presenze");
   const primaryItems = [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),student?attendanceItem:communityItem,navItems.find(x=>x.to==="/eventi"),...(isAdmin?[adminNavItem]:[])].filter(Boolean);
-  const moreItems=[...(student?[communityItem]:[]),...navItems.filter(x=>!primaryItems.some(p=>p.to===x.to)),...(student?[{to:"/profilo",label:"Profilo",icon:"profile"},{to:"/dati-documenti",label:"Dati e documenti",icon:"documents"}]:[])];
+  const moreItems=[{to:"/game-night",label:"Game Night",icon:"play"},...(student?[communityItem]:[]),...navItems.filter(x=>!primaryItems.some(p=>p.to===x.to)),...(student?[{to:"/profilo",label:"Profilo",icon:"profile"},{to:"/dati-documenti",label:"Dati e documenti",icon:"documents"}]:[])];
   async function handleLogout() {
     await setAppPresenceOffline().catch(() => {});
     await supabase.auth.signOut();
@@ -333,13 +323,14 @@ export default function AppShell() {
         </header>
         {location.pathname==="/" && (student||teacher) && !isAdminPath && <div id="orchidea-push-setup"/>}
 
-        {loading ? (
-          <div className="content-card app-loading-card">Sto caricando il mondo Orchidea…</div>
+        {loading || contextOwner !== authUserId && !studentError ? (
+          <div className="content-card app-loading-card"><p>Sto caricando il mondo Orchidea…</p><button type="button" className="secondary-btn slim" onClick={()=>navigate("/game-night")}>Apri direttamente Game Night</button></div>
         ) : studentError ? (
           <div className="content-card error-card">
-            <h2>Errore collegamento tesserato</h2>
-            <p>{studentError}</p>
-            <p>Controlla di aver eseguito lo script SQL <strong>supabase/step-1-database.sql</strong>.</p>
+            <h2>Connessione temporaneamente instabile</h2>
+            <p>Stiamo ripristinando il collegamento al tuo account. Non serve uscire o cambiare password.</p>
+            <button type="button" className="primary-btn slim" onClick={() => setContextAttempt(a => a+1)}>Riprova connessione</button>
+            <button type="button" className="secondary-btn slim" onClick={() => navigate("/game-night")}>Apri Game Night</button>
           </div>
         ) : !student && !teacher && !isAdminPath && !(isAdmin && location.pathname.startsWith("/community")) ? (
           <div className="content-card warning-card">
@@ -355,11 +346,11 @@ export default function AppShell() {
         )}
       </main>
 
-      {!loading && sessionUser?.id && (student || teacher) && !isAdminPath && (
+      {!loading && contextOwner===authUserId && sessionUser?.id && (student || teacher) && !isAdminPath && (
         <StartupAdvertisement userId={sessionUser.id} />
       )}
 
-      {(student || teacher) && !isAdminPath && (
+      {contextOwner===authUserId && (student || teacher) && !isAdminPath && (
         <>
           {(student || teacher) && <NotificationCenter student={student} teacher={teacher} showSetup={location.pathname==="/"} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} onUnreadChange={setUnreadNotifications} />}
           {student && <QuickQrModal student={student} open={quickQrOpen} onClose={() => setQuickQrOpen(false)} />}

@@ -84,7 +84,18 @@ function uniqueEvents(items) {
   });
 }
 
-export async function loadUpcomingEvents({ limit = 30 } = {}) {
+let eventsCache=null, eventsPromise=null;
+export async function loadUpcomingEvents({ limit=30, force=false }={}) {
+  const max=Math.min(100,Math.max(1,Number(limit)||30));
+  if(!force && eventsCache && eventsCache.limit>=max && Date.now()-eventsCache.at<120000) return {...eventsCache.result,events:eventsCache.result.events.slice(0,max)};
+  if(eventsPromise){await eventsPromise; if(eventsCache&&eventsCache.limit>=max&&Date.now()-eventsCache.at<120000)return {...eventsCache.result,events:eventsCache.result.events.slice(0,max)};}
+  const batch=Math.max(30,max);
+  const pending=readUpcomingEvents({limit:batch}); eventsPromise=pending;
+  try {const result=await pending;if(!result.error&&!result.partialError)eventsCache={result,limit:batch,at:Date.now()};return {...result,events:result.events.slice(0,max)};}
+  finally {if(eventsPromise===pending)eventsPromise=null;}
+}
+
+async function readUpcomingEvents({ limit = 30 } = {}) {
   if (!supabase) return { events: [], error: new Error("Supabase non configurato") };
 
   const today = new Date();

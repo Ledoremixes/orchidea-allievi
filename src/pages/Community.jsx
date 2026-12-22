@@ -9,7 +9,7 @@ import ProfilePosts from "../components/ProfilePosts.jsx";
 import SocialModal from "../components/SocialModal.jsx";
 import DirectIcon,{DirectBadge} from "../components/DirectIcon.jsx";
 import {cachedMedia,mediaUrl} from "../lib/socialMediaCache.js";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 function fullName(person = {}) {
   return `${person.nome || ""} ${person.cognome || ""}`.trim() || "Profilo Orchidea";
@@ -73,6 +73,7 @@ function RatingButtons({ value, onChange, label }) {
 export default function Community() {
   const { student = null, teacher = null, isAdmin = false, unreadDirect = 0 } = useOutletContext() || {};
   const location = useLocation();
+  const navigate = useNavigate();
   const getTab=()=>{const t=new URLSearchParams(location.search).get("tab");return ["games","rankings","people","messages","feed"].includes(t)?t:"feed"};
   const [tab,setTab]=useState(getTab);
   const [chatTarget,setChatTarget]=useState(null);
@@ -361,7 +362,7 @@ export default function Community() {
         </div>
       </header>
       <div className="os-compact-tabs" role="tablist">
-        {[[ "feed",adminOnly?"Moderazione":"Bacheca"],["rankings","Classifiche"],["games","Game Night"]].map(([key,label])=><button type="button" role="tab" aria-selected={tab===key} className={tab===key?"active":""} key={key} onClick={()=>{setError("");setMessage("");setTab(key)}}>{label}</button>)}
+        {[[ "feed",adminOnly?"Moderazione":"Bacheca"],["rankings","Classifiche"],["games","Game Night"]].map(([key,label])=><button type="button" role="tab" aria-selected={tab===key} className={tab===key?"active":""} key={key} onClick={()=>{setError("");setMessage("");if(key==="games")navigate("/game-night");else setTab(key)}}>{label}</button>)}
       </div>
 
       {error && !(tab === "people" && profiles.length > 0 && /timeout/i.test(error)) && <div className="alert error">{error}</div>}

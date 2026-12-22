@@ -17,12 +17,14 @@ import Agenda from "./pages/Agenda.jsx";
 import Profilo from "./pages/Profilo.jsx";
 import DatiDocumenti from "./pages/DatiDocumenti.jsx";
 import Community from "./pages/Community.jsx";
+import GameNightPage from "./pages/GameNightPage.jsx";
 import KioskCheckIn from "./pages/KioskCheckIn.jsx";
 import TeacherDashboard from "./pages/TeacherDashboard.jsx";
 import AdminPanel from "./pages/admin/AdminPanel.jsx";
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  if (pathname === "/community" && new URLSearchParams(search).get("tab") === "games") return <Navigate to="/game-night" replace />;
   return (
     <>
       {pathname === "/" && <Snowfall />}
@@ -31,6 +33,7 @@ export default function App() {
       <Route path="/set-password" element={<SetPassword />} />
 
       <Route element={<ProtectedRoute />}>
+        <Route path="game-night" element={<GameNightPage />} />
         <Route element={<AdminRoute />}>
           <Route path="check-in" element={<KioskCheckIn />} />
         </Route>

@@ -52,10 +52,16 @@ export default function Dashboard() {
   const posterTouch = useRef(null);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [paymentUnavailable,setPaymentUnavailable]=useState(false);
+  const dashboardFlight=useRef(false), publicAt=useRef(0);
 
   const loadData = useCallback(async ({ silent = false } = {}) => {
+    if (dashboardFlight.current) return;
+    dashboardFlight.current=true;
     if (!silent) setLoading(true);
     const bounds = monthBounds();
+    const loadPublic=!publicAt.current||Date.now()-publicAt.current>180000;
+    try {
 
     const [coursesResult, attendanceResult, paymentsResult, publicCoursesResult, homeShowcaseResult, eventsResult] = await Promise.all([
       supabase
@@ -75,33 +81,33 @@ export default function Dashboard() {
         .select("id, tesseramento_id, corso_id, iscrizione_id, descrizione, importo, periodo, mese, scadenza, stato, metodo, pagato_il, data_pagamento, created_at, updated_at, tipo, tipo_quota, billing_cycle, periodo_inizio, periodo_fine, copertura_mesi, pacchetto_id, pacchetto_nome, pacchetto_totale_mensile, quota_pacchetto_percentuale, sumup_payment_url, nova_package_id, nova_package_name, nova_package_type, nova_package_total, nova_package_duration_months, nova_payment_group_id, nova_coverage_from, nova_coverage_to, nova_coverage_complete, nova_cash_amount")
         .eq("tesseramento_id", student.id)
         .order("scadenza", { ascending: true }),
-      supabase
+      loadPublic ? supabase
         .from("corsi")
         .select("id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala, attivo")
-        .eq("attivo", true),
-      supabase
+        .eq("attivo", true) : Promise.resolve(null),
+      loadPublic ? supabase
         .from("app_settings")
         .select("value")
         .eq("key", "home_course_showcase_ids")
-        .maybeSingle(),
-      loadUpcomingEvents({ limit: 3 }),
+        .maybeSingle() : Promise.resolve(null),
+      loadPublic ? loadUpcomingEvents({ limit: 3 }) : Promise.resolve(null),
     ]);
 
-    setCourses(coursesResult.data || []);
-    setAttendance(attendanceResult.error ? [] : attendanceResult.data || []);
-    setPayments(paymentsResult.error ? [] : paymentsResult.data || []);
-    setPublicCourses(publicCoursesResult.error ? [] : publicCoursesResult.data || []);
-    setHomeShowcaseIds(
-      !homeShowcaseResult.error && Array.isArray(homeShowcaseResult.data?.value)
-        ? homeShowcaseResult.data.value
-        : []
-    );
-    setUpcomingEvents(eventsResult.events || []);
-    setLoading(false);
+    if(!coursesResult.error)setCourses(coursesResult.data || []);
+    if(!attendanceResult.error)setAttendance(attendanceResult.data || []);
+    setPaymentUnavailable(Boolean(paymentsResult.error));
+    if(!paymentsResult.error)setPayments(paymentsResult.data || []);
+    if(publicCoursesResult&&!publicCoursesResult.error)setPublicCourses(publicCoursesResult.data||[]);
+    if(homeShowcaseResult&&!homeShowcaseResult.error)setHomeShowcaseIds(Array.isArray(homeShowcaseResult.data?.value)?homeShowcaseResult.data.value:[]);
+    if(eventsResult&&!eventsResult.error)setUpcomingEvents(eventsResult.events||[]);
+    if(loadPublic&&!publicCoursesResult?.error&&!homeShowcaseResult?.error&&!eventsResult?.error&&!eventsResult?.partialError)publicAt.current=Date.now();
+    } catch {setPaymentUnavailable(true);}
+    finally {dashboardFlight.current=false;setLoading(false);}
   }, [student.id]);
 
   useEffect(() => {
-    loadData();
+    const timer=setTimeout(()=>loadData(),300+Math.random()*1800);
+    return()=>clearTimeout(timer);
   }, [loadData]);
 
   useStudentLiveRefresh(student.id, loadData);
@@ -163,13 +169,15 @@ export default function Dashboard() {
         <Link to="/eventi" className="home-action-card"><span className="home-action-icon">✦</span><strong>Eventi e<br />serate</strong><em>›</em></Link>
       </div>
 
+      <Link to="/game-night" className="orchidea-game-shortcut"><div><strong>Game Night</strong><small>Accedi direttamente ai giochi live</small></div><b aria-hidden="true">✦ ›</b></Link>
+
       <HomeMusic />
 
       <section className="neo-panel home-payment-summary-panel">
         <div className="neo-panel-title with-link"><div><span>€</span><h3>Situazione pagamenti</h3></div><Link to="/pagamenti">Apri storico</Link></div>
-        <div className={`payment-status-ribbon ${paymentView.currentMonthOpenPayments.length ? "is-warning" : "is-ok"}`}>
+        <div className={`payment-status-ribbon ${paymentUnavailable||paymentView.currentMonthOpenPayments.length ? "is-warning" : "is-ok"}`}>
           <span>{paymentView.currentMonthOpenPayments.length ? "!" : "✓"}</span>
-          <div><strong>{loading ? "Controllo le quote…" : currentPaymentLabel}</strong><small>{paymentView.currentMonthGiftPayments.length ? "Copertura gratuita registrata da Orchidea" : paymentView.openPayments.length ? `${paymentView.openPayments.length} quota/e ancora aperte` : "Nessuna quota aperta"}</small></div>
+          <div><strong>{loading ? "Controllo le quote…" : paymentUnavailable ? "Quote temporaneamente non disponibili" : currentPaymentLabel}</strong><small>{paymentUnavailable ? "Riprova tra poco: non è un cambio dello stato di pagamento." : paymentView.currentMonthGiftPayments.length ? "Copertura gratuita registrata da Orchidea" : paymentView.openPayments.length ? `${paymentView.openPayments.length} quota/e ancora aperte` : "Nessuna quota aperta"}</small></div>
         </div>
         <Link to="/pagamenti" className="home-payments-cta"><span>▣</span><strong>Vedi mesi, importi e pagamenti effettuati</strong><em>›</em></Link>
       </section>

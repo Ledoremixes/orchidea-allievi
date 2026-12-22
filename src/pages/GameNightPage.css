@@ -1,0 +1,7 @@
+.orchidea-game-page{width:min(100%,850px);box-sizing:border-box;margin:0 auto;padding:12px clamp(10px,3vw,24px) max(20px,env(safe-area-inset-bottom));min-height:100dvh;color:#fff}
+.orchidea-game-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 16px;border:1px solid #6c335c;border-radius:20px;background:#1a1025}
+.orchidea-game-header img{width:98px;height:auto;display:block}
+.orchidea-game-header .gn-back{font-weight:700;color:#fff;text-decoration:none;padding:10px;border-radius:12px;background:#3e1b45}
+.orchidea-game-shortcut{grid-column:1/-1;display:flex;align-items:center;gap:14px;justify-content:space-between;padding:15px 18px;border:1px solid #b05aa6;border-radius:20px;text-decoration:none;color:#fff;background:linear-gradient(125deg,#39184f,#741f70);box-shadow:0 7px 20px #0003}
+.orchidea-game-shortcut strong{display:block;color:#fff;font-size:1.12rem}.orchidea-game-shortcut small{display:block;color:#f4d0f0}.orchidea-game-shortcut b{font-size:1.5rem;color:#ffe1fc}
+.orchidea-game-shortcut:focus-visible,.gn-back:focus-visible{outline:2px solid #ffcf6b;outline-offset:3px}

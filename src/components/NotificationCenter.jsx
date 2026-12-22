@@ -231,6 +231,9 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
   const [pushBusy,setPushBusy]=useState(false);
   const [setupDismissed,setSetupDismissed]=useState(false);
   const pushBusyRef=useRef(false);
+  const notificationFlight=useRef(false);
+  const pushRefreshAt=useRef(0);
+  const pushRefreshBusy=useRef(false);
   const [deleteMessage, setDeleteMessage] = useState("");
   const teacherAccountId = teacher?.account_id || null;
   const isTeacherExperience = Boolean(teacherAccountId);
@@ -248,7 +251,9 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
       : null, [student?.id, teacherAccountId]);
 
   const loadNotifications = useCallback(async () => {
-    if (!student?.id && !teacherAccountId) return;
+    if ((!student?.id && !teacherAccountId) || notificationFlight.current) return;
+    notificationFlight.current=true;
+    try {
     setLoading(true);
     setDeleteMessage("");
 
@@ -260,6 +265,7 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
       supabase.rpc('orchidea_social_action',{p_action:'notifications',p_data:{}}),
     ]);
 
+    if (adminResult.error || eventsResult.error || socialResult.error) throw adminResult.error || eventsResult.error || socialResult.error;
     let readsQuery = supabase.from("app_notification_reads").select("notification_key");
     readsQuery = teacherAccountId
       ? readsQuery.eq("teacher_account_id", teacherAccountId)
@@ -272,6 +278,7 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
 
     const [readsResult, dismissalsResult] = await Promise.all([readsQuery, dismissalsQuery]);
 
+    if (readsResult.error || dismissalsResult.error) throw readsResult.error || dismissalsResult.error;
     let courses = [];
     let payments = [];
     let videos = [];
@@ -329,39 +336,39 @@ export default function NotificationCenter({ student, teacher, open, onClose, on
 
     setItems(merged);
     setReadKeys(new Set((readsResult.data || []).map((row) => row.notification_key)));
-    setLoading(false);
+    } catch { /* Keep the last successfully loaded notification list. */ }
+    finally { notificationFlight.current=false;setLoading(false); }
   }, [student?.id, teacherAccountId, teacher?.profile_id]);
 
   const refreshPushState = useCallback(async () => {
-    if (!pushOwner || pushBusyRef.current) return;
+    if (!pushOwner || pushBusyRef.current || pushRefreshBusy.current) return;
+    pushRefreshBusy.current=true;
+    pushRefreshAt.current=Date.now();
     try {
       const state = await getCurrentPushSubscription(pushOwner);
       setPushState({ ...state, loading: false });
     } catch (error) {
       console.warn(error);
       setPushState((current) => ({ ...current, loading: false }));
-    }
+    } finally {pushRefreshBusy.current=false;}
   }, [student?.id, teacherAccountId]);
 
-  useEffect(() => {
-    loadNotifications();
-    refreshPushState();
-  }, [loadNotifications, refreshPushState]);
-
   useEffect(()=>{
-    const refresh=()=>{if(document.visibilityState==="visible")refreshPushState()};
-    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
-    return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)};
-  },[refreshPushState]);
+    // Defer background notifications and push sync so Home/auth can load first.
+    const init=window.setTimeout(()=>{if(document.visibilityState==="visible")loadNotifications()},18000+Math.random()*18000);
+    const push=window.setTimeout(()=>{if(document.visibilityState==="visible")refreshPushState()},30000+Math.random()*20000);
+    const refresh=()=>{if(document.visibilityState==="visible"&&Date.now()-pushRefreshAt.current>1800000)refreshPushState()};
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{clearTimeout(init);clearTimeout(push);document.removeEventListener("visibilitychange",refresh)};
+  },[loadNotifications,refreshPushState]);
   useEffect(()=>{setSetupDismissed(false)},[student?.id,teacherAccountId]);
-  useEffect(() => {
-    if (!open) return;
-    loadNotifications();
-  }, [open, loadNotifications]);
-  useEffect(() => {
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") loadNotifications(); }, 30000);
-    return () => window.clearInterval(timer);
-  }, [loadNotifications]);
+  useEffect(()=>{
+    if(open){loadNotifications();refreshPushState();}
+  },[open,loadNotifications,refreshPushState]);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")loadNotifications()},(open?45000:180000)+Math.random()*15000);
+    return()=>window.clearInterval(timer);
+  },[open,loadNotifications]);
 
   const unreadCount = useMemo(() => items.filter((item) => !readKeys.has(item.key)).length, [items, readKeys]);
 
