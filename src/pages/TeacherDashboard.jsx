@@ -1,3 +1,5 @@
+import { useTeacherPayout } from "../lib/useTeacherPayout.js";
+import { syncLabel } from "../lib/teacherSnapshot.js";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseClient.js";
 import { formatTime } from "../lib/format.js";
@@ -33,7 +35,7 @@ function compensationRuleLabel(source, rows = []) {
 
   const base = Number(source?.percentage_compensation || 0);
   const overrides = rows
-    .filter((row) => Number.isFinite(Number(row?.aliquota)) && Number(row.aliquota) !== base)
+    .filter((row) => row?.aliquota != null && Number.isFinite(Number(row.aliquota)) && Number(row.aliquota) !== base)
     .map((row) => ({ course: row.corso_nome || "Corso", rate: Number(row.aliquota) }));
   const unique = [...new Map(overrides.map((item) => [`${item.course}-${item.rate}`, item])).values()];
 
@@ -44,97 +46,36 @@ function compensationRuleLabel(source, rows = []) {
 
 export default function TeacherDashboard() {
   const [account, setAccount] = useState(null);
-  const [month, setMonth] = useState(currentMonthValue());
-  const [rows, setRows] = useState([]);
-  const [snapshot, setSnapshot] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [selectedMonth, setMonth] = useState(null);
+  const { month, snapshot, history = [], loading: monthLoading, error: monthError,
+    refresh, historyError } = useTeacherPayout(selectedMonth, account, true);
+  const rows = snapshot?.breakdown || [];
   const [compensationSource, setCompensationSource] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [monthLoading, setMonthLoading] = useState(false);
-  const [monthError, setMonthError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let mounted = true;
     async function loadBase() {
       setLoading(true);
-      const [accountResult, historyResult, sourceResult, legacyHistoryResult] = await Promise.all([
+      const [accountResult, sourceResult] = await Promise.all([
         supabase.rpc("get_my_teacher_account").maybeSingle(),
-        supabase.rpc("get_my_teacher_payout_history", { p_months: 12 }),
         supabase.rpc("get_my_teacher_compensation_source_nova").maybeSingle(),
-        supabase.rpc("get_my_teacher_compensation_history_nova", { p_months: 12 }),
       ]);
       if (!mounted) return;
       if (accountResult.error) setError(accountResult.error.message);
       setAccount(accountResult.data || null);
-      const legacyByMonth = new Map((legacyHistoryResult.data || []).map((item) => [item.mese, Number(item.totale || 0)]));
-      setHistory(historyResult.error
-        ? (legacyHistoryResult.data || []).map((item) => ({ ...item, sincronizzato: false, stimato: true }))
-        : (historyResult.data || []).map((item) => {
-          if (item.sincronizzato) return item;
-          const old = legacyByMonth.get(item.mese);
-          return old !== undefined && old > 0
-            ? { ...item, totale: old, stimato: true }
-            : item;
-        }));
-      if (historyResult.error) setError(historyResult.error.message);
       setCompensationSource(sourceResult.error ? null : (sourceResult.data || null));
       setLoading(false);
     }
     loadBase();
     return () => { mounted = false; };
-  }, [reloadKey]);
+  }, []);
 
-  useEffect(() => {
-    let mounted = true;
-    async function loadMonth() {
-      setMonthLoading(true);
-      const { data, error: monthError } = await supabase.rpc("get_my_teacher_payout_snapshot", { p_month: month });
-      let legacy = null;
-      let legacyError = null;
-      if (monthError || data?.status !== "synced") {
-        const fallback = await supabase.rpc("get_my_teacher_compensation_nova", { p_month: month });
-        legacy = fallback.data || [];
-        legacyError = fallback.error;
-      }
-      if (!mounted) return;
-      if (monthError && legacyError) {
-        setRows([]);
-        setSnapshot(null);
-        setMonthError(monthError.message || legacyError.message || "Compensi non disponibili");
-      } else {
-        const synced = data?.status === "synced";
-        setSnapshot(synced ? data : { status: legacyError ? "unavailable" : "estimated", totale: (legacy || []).reduce((a, r) => a + Number(r.compenso || 0), 0) });
-        setRows(synced ? (data.breakdown || []) : (legacy || []));
-        setMonthError(legacyError?.message || "");
-      }
-      setMonthLoading(false);
-    }
-    loadMonth();
-    return () => { mounted = false; };
-  }, [month, reloadKey]);
-
-  const hasSyncedMonth = snapshot?.status === "synced";
-  const hasEstimatedMonth = snapshot?.status === "estimated" && rows.length > 0;
-  const total = hasSyncedMonth || hasEstimatedMonth ? Number(snapshot.totale || 0) : null;
+  const hasSyncedMonth = !!snapshot;
   const maxHistory = useMemo(() => Math.max(1, ...history.map((row) => Number(row.totale || 0))), [history]);
   const canGoForward = month < currentMonthValue();
-  const amountLabel = monthLoading ? "…" : monthError ? "Non disponibile" : hasSyncedMonth || hasEstimatedMonth ? money(total) : "Non disponibile";
-
-  // A new Nova snapshot must appear without users having to log out or
-  // manually reopen the teacher dashboard.
-  useEffect(() => {
-    if (hasSyncedMonth) return undefined;
-    const timer = window.setInterval(() => setReloadKey((value) => value + 1), 30000);
-    return () => window.clearInterval(timer);
-  }, [hasSyncedMonth]);
-
-  useEffect(() => {
-    const refresh = () => setReloadKey((value) => value + 1);
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, []);
+  const amountLabel = monthLoading ? "…" : snapshot ? money(snapshot.totale) : "Non disponibile";
 
   if (loading) return <div className="content-card teacher-area-loading">Sto preparando la tua area insegnante…</div>;
 
@@ -167,7 +108,7 @@ export default function TeacherDashboard() {
         <div className="teacher-current-total">
           <small>Compenso {monthLabel(month)} {hasSyncedMonth ? "· Nova" : ""}</small>
           <strong>{amountLabel}</strong>
-          {hasEstimatedMonth && <small>Stima non verificata · Nova resta il riferimento</small>}
+          {snapshot && <small>{syncLabel(snapshot)}</small>}
           <span>{Number(compensationSource?.active_course_links || rows.length)} {Number(compensationSource?.active_course_links || rows.length) === 1 ? "corso collegato" : "corsi collegati"}</span>
         </div>
       </section>
@@ -179,14 +120,15 @@ export default function TeacherDashboard() {
             <h2>{monthLabel(month)}</h2>
           </div>
           <div className="teacher-month-navigation">
-            <button type="button" onClick={() => setMonth((value) => shiftMonth(value, -1))} aria-label="Mese precedente">←</button>
-            <button type="button" onClick={() => setMonth(currentMonthValue())} className="teacher-month-today">Questo mese</button>
-            <button type="button" disabled={!canGoForward} onClick={() => setMonth((value) => shiftMonth(value, 1))} aria-label="Mese successivo">→</button>
+            <button type="button" onClick={refresh} disabled={monthLoading} aria-label="Aggiorna compensi">↻</button>
+            <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mese precedente">←</button>
+            <button type="button" onClick={() => setMonth(null)} className="teacher-month-today">Questo mese</button>
+            <button type="button" disabled={!canGoForward} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mese successivo">→</button>
           </div>
         </div>
 
         <div className="teacher-kpi-grid teacher-kpi-grid-clean">
-          <article><span>Il tuo compenso</span><strong>{amountLabel}</strong><small>{monthError ? "Errore lettura dati" : hasSyncedMonth ? "Importo verificato da Nova" : hasEstimatedMonth ? "Stima del database · da verificare su Nova" : "Nessun importo disponibile"}</small></article>
+          <article><span>Il tuo compenso</span><strong>{amountLabel}</strong><small>{monthLoading ? "Aggiornamento…" : monthError || syncLabel(snapshot)}</small></article>
           <article><span>Corsi</span><strong>{Number(compensationSource?.active_course_links || rows.length)}</strong><small>Corsi assegnati in Nova</small></article>
           <article><span>Regola compenso</span><strong>{compensationRuleLabel(compensationSource, rows)}</strong><small>{String(compensationSource?.payment_type || "percentuale").toLowerCase().includes("fiss") ? "Compenso mensile" : String(compensationSource?.payment_type || "percentuale").toLowerCase().includes("orar") ? "Tariffa oraria" : "Sulle quote pagate"}</small></article>
         </div>
@@ -197,23 +139,16 @@ export default function TeacherDashboard() {
           <div className="teacher-compensation-sync-error">
             <strong>Compensi momentaneamente non disponibili</strong>
             <span>{monthError}</span>
-            <button type="button" onClick={() => setReloadKey((value) => value + 1)}>Riprova</button>
+            <button type="button" onClick={refresh}>Riprova</button>
           </div>
-        ) : !hasSyncedMonth && !hasEstimatedMonth ? (
+        ) : !hasSyncedMonth ? (
           <div className="teacher-compensation-sync-error">
             <strong>Compenso non disponibile per questo mese</strong>
             <span>Non risultano ancora dati utilizzabili. Controlla il riepilogo Insegnanti di Nova.</span>
-            <button type="button" onClick={() => setReloadKey((value) => value + 1)}>Riprova</button>
+            <button type="button" onClick={refresh}>Riprova</button>
           </div>
         ) : (
           <> 
-            {hasEstimatedMonth && (
-              <div className="teacher-compensation-sync-error" role="status">
-                <strong>Importo temporaneo, non confermato da Nova</strong>
-                <span>Mostro il valore calcolato dal database Orchidea, che potrebbe differire da Nova. Appena disponibile la cifra ufficiale, la sostituisco.</span>
-                <button type="button" onClick={() => setReloadKey((value) => value + 1)}>Verifica aggiornamenti</button>
-              </div>
-            )}
           <div className="teacher-compensation-list">
             {rows.map((row) => (
               <article className="teacher-compensation-row" key={`${row.corso_nome}-${row.corso_livello || ""}`}>
@@ -224,7 +159,7 @@ export default function TeacherDashboard() {
                 <div className="teacher-compensation-course">
                   <span className="eyebrow">{row.corso_nome}</span>
                   <h3>{row.corso_livello || "Corso Orchidea"}</h3>
-                  <small>Importo certificato dal riepilogo Nova</small>
+                  <small>Quota del riepilogo Nova</small>
                 </div>
                 <div className="teacher-compensation-values teacher-compensation-values-clean">
                   <div className="teacher-pay-highlight">
@@ -254,7 +189,7 @@ export default function TeacherDashboard() {
       <section className="content-card teacher-history-card">
         <div className="teacher-history-head">
           <div><span className="eyebrow">Ultimi 12 mesi</span><h2>Andamento compensi</h2></div>
-          <span>≈ valori stimati · senza ≈ verificati da Nova</span>
+          <span>{historyError ? "Storico non disponibile" : "Riepiloghi Nova"}</span>
         </div>
         <div className="teacher-history-list">
           {history.map((row) => {
@@ -264,7 +199,7 @@ export default function TeacherDashboard() {
               <button key={row.mese} type="button" className={`teacher-history-row ${selected ? "is-selected" : ""}`} onClick={() => setMonth(row.mese)}>
                 <span className="teacher-history-label">{monthLabel(row.mese)}</span>
                 <span className="teacher-history-track"><i style={{ width: `${Math.max(amount > 0 ? 8 : 0, (amount / maxHistory) * 100)}%` }} /></span>
-                <strong>{row.sincronizzato ? money(amount) : row.stimato ? `≈ ${money(amount)}` : "—"}</strong>
+                <strong>{row.sincronizzato ? money(amount) : "—"}</strong>
               </button>
             );
           })}
@@ -273,7 +208,7 @@ export default function TeacherDashboard() {
 
       <div className="teacher-area-note">
         <strong>Dati collegati a Nova{compensationSource?.compensation_teacher_name ? ` · ${compensationSource.compensation_teacher_name}` : ""}</strong>
-        <span>Quando Nova pubblica il riepilogo, viene mostrato senza modifiche. In assenza del dato verificato può comparire una stima temporanea dal database, chiaramente identificata e non utilizzabile come rendiconto definitivo. Ogni insegnante vede solo i propri compensi.</span>
+        <span>Gli importi provengono dal riepilogo di Nova. I mesi ancora da sincronizzare sono indicati con un trattino.</span>
       </div>
     </div>
   );

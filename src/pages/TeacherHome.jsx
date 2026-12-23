@@ -1,3 +1,5 @@
+import { useTeacherPayout } from "../lib/useTeacherPayout.js";
+import { syncLabel } from "../lib/teacherSnapshot.js";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
@@ -6,10 +8,6 @@ import { formatMoney, formatTime } from "../lib/format.js";
 import { formatEventDate, loadUpcomingEvents } from "../lib/events.js";
 
 const DAY_ORDER = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
-
-function currentMonthValue() {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }).slice(0, 7);
-}
 
 function firstName(teacher) {
   return String(teacher?.nome || teacher?.email || "Insegnante").trim().split(" ")[0] || "Insegnante";
@@ -27,8 +25,7 @@ export default function TeacherHome() {
   const { teacher } = useOutletContext();
   const [courseLinks, setCourseLinks] = useState([]);
   const [events, setEvents] = useState([]);
-  const [compensationSnapshot, setCompensationSnapshot] = useState(null);
-  const [compensationError, setCompensationError] = useState(false);
+  const payout = useTeacherPayout(null, teacher.profile_id);
   const [videoCount, setVideoCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [carouselIndex, setCarouselIndex] = useState(0);
@@ -37,35 +34,17 @@ export default function TeacherHome() {
     let mounted = true;
     async function load() {
       setLoading(true);
-      const [linksResult, compensationResult, eventResult] = await Promise.all([
+      const [linksResult, eventResult] = await Promise.all([
         supabase
           .from("app_teacher_profile_courses")
           .select("id, corso_id, corsi(id, nome, livello, giorno_settimana, ora_inizio, ora_fine, sala, attivo)")
           .eq("profile_id", teacher.profile_id),
-        supabase.rpc("get_my_teacher_payout_snapshot", { p_month: currentMonthValue() }),
         loadUpcomingEvents({ limit: 3 }),
       ]);
 
       if (!mounted) return;
       const links = (linksResult.data || []).filter((row) => row.corsi?.attivo !== false).sort(sortCourses);
       setCourseLinks(links);
-      let compensation = compensationResult.data;
-      let compensationIssue = compensationResult.error;
-      if (compensationIssue || compensation?.status !== "synced") {
-        const provisional = await supabase.rpc("get_my_teacher_compensation_nova", { p_month: currentMonthValue() });
-        if (!provisional.error) {
-          const items = provisional.data || [];
-          compensation = items.length
-            ? { status: "estimated", totale: items.reduce((sum, row) => sum + Number(row.compenso || 0), 0) }
-            : { status: "unavailable" };
-          compensationIssue = null;
-        } else {
-          compensationIssue = provisional.error;
-        }
-      }
-      if (!mounted) return;
-      setCompensationSnapshot(compensationIssue ? null : (compensation || null));
-      setCompensationError(Boolean(compensationIssue));
       setEvents(eventResult.events || []);
 
       const courseIds = links.map((row) => row.corso_id).filter(Boolean);
@@ -85,31 +64,6 @@ export default function TeacherHome() {
     return () => { mounted = false; };
   }, [teacher.profile_id]);
 
-  // Catch an official Nova sync while the home screen is already open.
-  useEffect(() => {
-    if (compensationSnapshot?.status === "synced") return undefined;
-    let active = true;
-    const refresh = async () => {
-      const { data, error } = await supabase.rpc("get_my_teacher_payout_snapshot", {
-        p_month: currentMonthValue(),
-      });
-      if (active && !error && data?.status === "synced") {
-        setCompensationSnapshot(data);
-        setCompensationError(false);
-      }
-    };
-    const timer = window.setInterval(refresh, 30000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [compensationSnapshot?.status]);
-
-  const compensationSynced = compensationSnapshot?.status === "synced";
-  const compensationEstimated = compensationSnapshot?.status === "estimated";
-  const monthTotal = compensationSynced || compensationEstimated ? Number(compensationSnapshot.totale || 0) : null;
   const featuredCourse = courseLinks.length ? courseLinks[carouselIndex % courseLinks.length]?.corsi : null;
   const visual = getCourseVisual(featuredCourse);
 
@@ -136,7 +90,12 @@ export default function TeacherHome() {
       <section className="neo-panel teacher-home-compensation-panel">
         <div className="neo-panel-title with-link"><div><span>€</span><h3>Compensi del mese</h3></div><Link to="/insegnante">Dettaglio</Link></div>
         <div className="teacher-home-pay-card">
-          <div><small>Totale maturato</small><strong>{loading ? "…" : compensationError ? "Non disponibile" : compensationSynced || compensationEstimated ? formatMoney(monthTotal) : "Non disponibile"}</strong><span>{compensationError ? "Errore lettura da Nova" : compensationSynced ? "Importo verificato da Nova" : compensationEstimated ? "Stima temporanea, non confermata da Nova" : "Compenso non disponibile"}</span></div>
+          <div>
+            <small>Totale maturato</small>
+            <strong>{payout.loading ? "…" : payout.snapshot ? formatMoney(payout.snapshot.totale) : "Non disponibile"}</strong>
+            <span>{payout.loading ? "Aggiornamento…" : payout.error || syncLabel(payout.snapshot)}</span>
+            <button type="button" className="actionBtn" onClick={payout.refresh} disabled={payout.loading}>Aggiorna</button>
+          </div>
           <Link to="/insegnante">Apri compensi →</Link>
         </div>
       </section>
