@@ -613,7 +613,7 @@ export default function AdminPanel() {
         .order("giorno_settimana", { ascending: true }),
       supabase
         .from("pagamenti")
-        .select("id, tesseramento_id, corso_id, iscrizione_id, descrizione, importo, periodo, scadenza, stato, metodo, pagato_il, created_at, tipo_quota, billing_cycle, periodo_inizio, periodo_fine, copertura_mesi, note, pacchetto_id, pacchetto_nome, pacchetto_totale_mensile, quota_pacchetto_percentuale, sumup_checkout_id, sumup_payment_url, tesseramenti(id, nome, cognome, email, numero_tessera), corsi(id, nome, livello)")
+        .select("id, tesseramento_id, corso_id, iscrizione_id, descrizione, importo, periodo, scadenza, stato, metodo, pagato_il, created_at, tipo_quota, billing_cycle, periodo_inizio, periodo_fine, copertura_mesi, note, pacchetto_id, pacchetto_nome, pacchetto_totale_mensile, quota_pacchetto_percentuale, sumup_checkout_id, sumup_payment_url, tesseramenti(id, nome, cognome, email, numero_tessera), corsi:corsi!pagamenti_corso_id_fkey(id, nome, livello)")
         .order("created_at", { ascending: false })
         .limit(500),
       supabase
