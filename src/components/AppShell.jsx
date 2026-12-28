@@ -324,7 +324,7 @@ export default function AppShell() {
         {location.pathname==="/" && (student||teacher) && !isAdminPath && <div id="orchidea-push-setup"/>}
 
         {loading || contextOwner !== authUserId && !studentError ? (
-          <div className="content-card app-loading-card"><p>Sto caricando il mondo Orchidea…</p><button type="button" className="secondary-btn slim" onClick={()=>navigate("/game-night")}>Apri direttamente Game Night</button></div>
+          <div className="content-card app-loading-card" role="status"><p>Sto caricando il mondo Orchidea…</p></div>
         ) : studentError ? (
           <div className="content-card error-card">
             <h2>Connessione temporaneamente instabile</h2>
