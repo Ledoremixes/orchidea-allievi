@@ -1,0 +1,33 @@
+/* Scoped to social moderation: compact, readable lists on mobile and desktop. */
+.os-admin .os-admin-directory,.os-admin .os-admin-conversations{gap:9px}
+.os-admin .os-admin-search{display:flex;align-items:center;gap:9px;border:1px solid var(--os-line);border-radius:13px;padding:0 12px;color:#c58ad6;background:rgba(143,83,165,.07)}
+.os-admin .os-admin-search>svg{flex:none}
+.os-admin .os-admin-search input{border:0!important;padding:12px 0!important;min-width:0;outline:none}
+.os-admin .os-admin-search:focus-within{border-color:#d97ddd;box-shadow:0 0 0 2px #c95cc225}
+.os-admin .os-admin-search>button{padding:0!important;border:0!important;background:none!important;font-size:23px;line-height:1;min-width:24px;color:inherit}
+.os-admin .os-admin-directory-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:6px 0 2px}
+.os-admin .os-admin-directory .os-admin-directory-head{border-top:1px solid var(--os-line);padding-top:15px;margin-top:12px}
+.os-admin .os-admin-directory-head>.os-row{min-width:0}
+.os-admin .os-admin-directory-head h3{font-size:clamp(15px,3.8vw,19px);line-height:1.2}
+.os-admin .os-admin-directory-head small{margin-top:4px;font-size:11px}
+.os-admin .os-admin-directory-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:#a34bb829;color:#bf77d6}
+.os-admin button.os-admin-refresh{font-size:11px;font-weight:700;padding:8px 10px;white-space:nowrap;flex:none;border-radius:10px}
+.os-admin button.os-admin-person-row{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-width:0;padding:11px 12px;border:1px solid var(--os-line);border-radius:14px;background:rgba(135,81,153,.065);color:inherit;transition:border-color .15s,background .15s}
+.os-admin button.os-admin-person-row:hover,.os-admin button.os-admin-person-row.is-selected{border-color:#c66ed2;background:rgba(175,78,180,.15)}
+.os-admin button.os-admin-person-row:focus-visible,.os-admin button.os-admin-show-more:focus-visible{outline:2px solid #d88dde;outline-offset:2px}
+.os-admin .os-admin-person-avatar{width:39px;height:39px;flex:none;display:grid;place-items:center;border-radius:13px;color:white;background:linear-gradient(145deg,#a24fbe,#633c8d);font-size:12px;font-weight:800;letter-spacing:.03em}
+.os-admin .os-admin-person-info{flex:1;min-width:0;display:grid;gap:3px}
+.os-admin .os-admin-person-info strong{font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.os-admin .os-admin-person-info small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.os-admin .os-admin-person-action{display:grid;justify-items:end;gap:4px;flex:none}
+.os-admin .os-admin-person-action b{border-radius:50px;background:#9c4baa25;color:#ba78d0;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap}
+.os-admin .os-admin-person-action>span{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px;font-weight:700}
+.os-admin .os-admin-person-action>span>span{font-size:18px;line-height:10px}
+.os-admin button.os-admin-show-more{border-radius:12px;min-height:40px;font-size:12px;font-weight:750}
+.os-admin .os-admin-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:76px;color:var(--os-muted);font-size:13px}
+.os-admin .os-admin-conversations{scroll-margin:20px;scroll-margin-top:24px}
+.os-admin .os-admin-reason-hint{background:#e8a45119;border:1px solid #d19b5650;border-radius:11px;padding:9px 11px;font-size:12px}
+.os-admin .os-admin-person-row:disabled{opacity:.55;cursor:not-allowed}
+.os-admin .os-admin-person-action .os-admin-suspended{background:#ea835533;color:#d8956d}
+@media(max-width:400px){.os-admin button.os-admin-person-row{padding:10px 8px;gap:8px}.os-admin .os-admin-person-avatar{width:34px;height:34px;border-radius:11px}.os-admin .os-admin-person-info strong{font-size:13px}.os-admin .os-admin-person-info small{font-size:10px}.os-admin .os-admin-person-action>span{font-size:10px}.os-admin .os-admin-person-action b{padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){.os-admin button.os-admin-person-row{transition:none}}

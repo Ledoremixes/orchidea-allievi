@@ -83,6 +83,8 @@ function NavIcon({ name }) {
           <path d="m10 8.7 5.2 3.3-5.2 3.3V8.7Z" />
         </svg>
       );
+    case "agenda": return <svg {...common} width="22" height="22"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M7.5 3.5v4m9-4v4M3.5 10h17"/><path d="M8 14h.1m3.9 0h.1m3.9 0h.1M8 17.5h.1m3.9 0h.1" strokeWidth="2.6"/></svg>;
+    case "membership": return <svg {...common} width="22" height="22"><rect x="2.8" y="5" width="18.4" height="14" rx="2.8"/><circle cx="8.3" cy="10" r="2"/><path d="M4.9 15.9c.4-2 1.5-3 3.4-3s3 1 3.4 3M14 9.5h4.2M14 13h4.2M14 16h2.5"/></svg>;
     case "bell": return <svg {...common} width="22" height="22"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>;
     case "sun": return <svg {...common}><circle cx="12" cy="12" r="4.3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2m9.8 9.8 2.2 2.2M19.1 4.9l-2.2 2.2m-9.8 9.8-2.2 2.2"/></svg>;
     case "attendance": return <svg {...common}><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.5 13 2.5 2.5 4.5-5"/></svg>;
@@ -304,10 +306,10 @@ export default function AppShell() {
             {(student || teacher) && !isAdminPath && (
               <>
                 <button type="button" className="orchidea-header-icon-btn" onClick={() => navigate(teacherExperience ? "/corsi" : "/agenda")} aria-label={teacherExperience ? "Apri agenda corsi" : "Apri agenda personale"} title="Agenda">
-                  <span aria-hidden="true">◷</span>
+                  <NavIcon name="agenda"/>
                 </button>
                 {student && <button type="button" className="orchidea-header-icon-btn" onClick={() => setQuickQrOpen(true)} aria-label="Apri QR tessera" title="Tessera rapida">
-                  <span aria-hidden="true">▦</span>
+                  <NavIcon name="membership"/>
                 </button>}
                 <button type="button" className="orchidea-header-icon-btn has-badge" onClick={() => setNotificationsOpen(true)} aria-label={`Notifiche${unreadNotifications ? `, ${unreadNotifications} non lette` : ""}`} title="Notifiche">
                   <NavIcon name="bell"/>
