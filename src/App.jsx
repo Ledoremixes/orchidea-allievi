@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminRoute from "./components/AdminRoute.jsx";
@@ -21,6 +22,10 @@ import GameNightPage from "./pages/GameNightPage.jsx";
 import KioskCheckIn from "./pages/KioskCheckIn.jsx";
 import TeacherDashboard from "./pages/TeacherDashboard.jsx";
 import AdminPanel from "./pages/admin/AdminPanel.jsx";
+
+const SunLatinWeek = lazy(() => import("./pages/SunLatinWeek.jsx"));
+const AdminSunLatinWeek = lazy(() => import("./pages/SunLatinWeek.jsx").then(m => ({ default: m.AdminSunLatinWeek })));
+const slwFallback = <div className="content-card" role="status">Caricamento Sun Latin Week…</div>;
 
 export default function App() {
   const { pathname, search } = useLocation();
@@ -50,6 +55,7 @@ export default function App() {
           <Route path="profilo" element={<Profilo />} />
           <Route path="dati-documenti" element={<DatiDocumenti />} />
           <Route path="community" element={<Community />} />
+          <Route path="sun-latin-week" element={<Suspense fallback={slwFallback}><SunLatinWeek /></Suspense>} />
 
           <Route element={<TeacherRoute />}>
             <Route path="insegnante" element={<TeacherDashboard />} />
@@ -57,6 +63,7 @@ export default function App() {
 
           <Route element={<AdminRoute />}>
             <Route path="admin" element={<AdminPanel />} />
+            <Route path="admin/sun-latin-week" element={<Suspense fallback={slwFallback}><AdminSunLatinWeek /></Suspense>} />
           </Route>
         </Route>
       </Route>
@@ -66,3 +73,4 @@ export default function App() {
     </>
   );
 }
+

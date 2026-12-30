@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useOutletContext } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient.js";
 
 export default function AdminRoute() {
+  const parentContext = useOutletContext();
   const [loading, setLoading] = useState(true);
   const [allowed, setAllowed] = useState(false);
 
@@ -32,5 +33,6 @@ export default function AdminRoute() {
     return <Navigate to="/" replace />;
   }
 
-  return <Outlet />;
+  return <Outlet context={parentContext} />;
 }
+

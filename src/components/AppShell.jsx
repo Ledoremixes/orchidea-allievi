@@ -84,6 +84,7 @@ function NavIcon({ name }) {
         </svg>
       );
     case "bell": return <svg {...common} width="22" height="22"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>;
+    case "sun": return <svg {...common}><circle cx="12" cy="12" r="4.3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2m9.8 9.8 2.2 2.2M19.1 4.9l-2.2 2.2m-9.8 9.8-2.2 2.2"/></svg>;
     case "attendance": return <svg {...common}><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.5 13 2.5 2.5 4.5-5"/></svg>;
     case "events":
       return (
@@ -155,6 +156,7 @@ export default function AppShell() {
   const [sessionUser, setSessionUser] = useState(null);
   const [student, setStudent] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [slwAccess, setSlwAccess] = useState(null);
   const [teacher, setTeacher] = useState(null);
   const [loading, setLoading] = useState(true);
   const [studentError, setStudentError] = useState("");
@@ -175,6 +177,7 @@ export default function AppShell() {
     setStudent(null);
     setTeacher(null);
     setIsAdmin(false);
+    setSlwAccess(null);
     setSessionUser(session.user);
     async function loadContext() {
       try {
@@ -184,6 +187,7 @@ export default function AppShell() {
         setStudent(data.student?.is_corsista === true ? data.student : null);
         setTeacher(data.teacher || null);
         setIsAdmin(data.admin === true);
+        setSlwAccess(data.slw?.allowed === true ? data.slw : null);
         setContextOwner(authUserId);
         setStudentError("");
         setLoading(false);
@@ -277,7 +281,9 @@ export default function AppShell() {
 
   const communityItem={to:"/community",label:"Community",icon:"community"};
   const attendanceItem=studentNavItems.find(x=>x.to==="/presenze");
-  const primaryItems = [navItems.find(x=>x.to==="/"),navItems.find(x=>x.to==="/corsi"),student?attendanceItem:communityItem,navItems.find(x=>x.to==="/eventi"),...(isAdmin?[adminNavItem]:[])].filter(Boolean);
+  const showSlw = !loading && contextOwner===authUserId && slwAccess?.allowed === true;
+  const sunItem = {to:"/sun-latin-week",label:"Sun LW",icon:"sun"};
+  const primaryItems = [navItems.find(x=>x.to==="/"),showSlw?sunItem:navItems.find(x=>x.to==="/corsi"),student?attendanceItem:communityItem,navItems.find(x=>x.to==="/eventi"),...(isAdmin?[adminNavItem]:[])].filter(Boolean);
   const moreItems=[{to:"/game-night",label:"Game Night",icon:"play"},...(student?[communityItem]:[]),...navItems.filter(x=>!primaryItems.some(p=>p.to===x.to)),...(student?[{to:"/profilo",label:"Profilo",icon:"profile"},{to:"/dati-documenti",label:"Dati e documenti",icon:"documents"}]:[])];
   async function handleLogout() {
     await setAppPresenceOffline().catch(() => {});
@@ -332,7 +338,7 @@ export default function AppShell() {
             <button type="button" className="primary-btn slim" onClick={() => setContextAttempt(a => a+1)}>Riprova connessione</button>
             <button type="button" className="secondary-btn slim" onClick={() => navigate("/game-night")}>Apri Game Night</button>
           </div>
-        ) : !student && !teacher && !isAdminPath && !(isAdmin && location.pathname.startsWith("/community")) ? (
+        ) : !student && !teacher && !isAdminPath && !(isAdmin && location.pathname.startsWith("/community")) && !(showSlw && location.pathname==="/sun-latin-week") ? (
           <div className="content-card warning-card">
             <h2>Account non collegato</h2>
             <p>
@@ -342,7 +348,7 @@ export default function AppShell() {
             {isAdmin && <button className="primary-btn slim" type="button" onClick={() => navigate("/admin")}>Vai al pannello admin</button>}
           </div>
         ) : (
-          <Outlet context={{ student, teacher, isAdmin, sessionUser, displayName, unreadDirect }} />
+          <Outlet context={{ student, teacher, isAdmin, sessionUser, displayName, unreadDirect, slwAccess: showSlw ? slwAccess : null }} />
         )}
       </main>
 
@@ -377,3 +383,4 @@ export default function AppShell() {
     </div>
   );
 }
+
